@@ -1,0 +1,29 @@
+'use client';
+import Link from 'next/link';
+import { useStore } from './StoreProvider';
+import { CartIcon, BagIcon, BackIcon } from './Icons';
+
+export default function Header() {
+  const { store, lang, T, link, cartCount, openDrawer, product } = useStore();
+  const other = lang === 'en' ? 'ar' : 'en';
+  return (
+    <header className={'header' + (product ? ' is-product' : '')}>
+      {product ? (
+        <Link className="back-btn" href={link('/')} aria-label={T('product.back')}><BackIcon /></Link>
+      ) : null}
+      <Link className="brand" href={link('/')} aria-label={store.storeName}>
+        <span className="brand-mark">R</span>
+        <span className="brand-text">RED<span>LINE</span></span>
+      </Link>
+      <div className="header-actions">
+        <a className="lang-btn" id="langBtn" href={`?lang=${other}`} hrefLang={other} lang={other}
+          aria-label={T('langSwitchAria')} title={T('langSwitchTitle')}>{T('langSwitchLabel')}</a>
+        <button className="cart-btn" id="cartBtn" type="button" aria-label={T('cart.aria')} onClick={openDrawer}>
+          <span className="ic-cart"><CartIcon /></span>
+          <span className="ic-bag"><BagIcon /></span>
+          <span className="cart-badge" id="cartBadge" hidden={cartCount === 0}>{cartCount}</span>
+        </button>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,179 @@
+{
+  "storeName": "RedLine",
+  "whatsapp": "201066591773",
+  "whatsappDisplay": "01066591773",
+  "baseUrl": "",
+  "cacheSeconds": 60,
+  "ticker": [
+    "شحن سريع",
+    "معاينة قبل الدفع",
+    "شحن مجاني لكل المحافظات"
+  ],
+  "features": [
+    {
+      "icon": "truck",
+      "text": "شحن مجاني لكل المحافظات"
+    },
+    {
+      "icon": "eye",
+      "text": "معاينة قبل الدفع"
+    },
+    {
+      "icon": "cash",
+      "text": "الدفع عند الاستلام"
+    }
+  ],
+  "governorates": [
+    "القاهرة",
+    "الجيزة",
+    "الإسكندرية",
+    "القليوبية",
+    "الدقهلية",
+    "الشرقية",
+    "الغربية",
+    "المنوفية",
+    "البحيرة",
+    "كفر الشيخ",
+    "دمياط",
+    "بورسعيد",
+    "الإسماعيلية",
+    "السويس",
+    "شمال سيناء",
+    "جنوب سيناء",
+    "الفيوم",
+    "بني سويف",
+    "المنيا",
+    "أسيوط",
+    "سوهاج",
+    "قنا",
+    "الأقصر",
+    "أسوان",
+    "البحر الأحمر",
+    "الوادي الجديد",
+    "مطروح"
+  ],
+  "shipping": {
+    "free": true,
+    "text": "شحن مجاني"
+  },
+  "deliveryTime": "",
+  "exchangePolicy": "",
+  "footerLine": "بناطيل كارجو - شحن لكل المحافظات",
+  "en": {
+    "ticker": [
+      "Fast shipping",
+      "Inspect before you pay",
+      "Free shipping to all governorates"
+    ],
+    "features": [
+      {
+        "icon": "truck",
+        "text": "Free shipping to all governorates"
+      },
+      {
+        "icon": "eye",
+        "text": "Inspect before you pay"
+      },
+      {
+        "icon": "cash",
+        "text": "Cash on delivery"
+      }
+    ],
+    "footerLine": "Cargo pants - shipping to all governorates",
+    "shipping": {
+      "free": true,
+      "text": "Free shipping"
+    },
+    "sizeNote": "Note: these measurements are a guide and can differ from person to person, depending on body shape, especially the waist and calf."
+  },
+  "defaults": {
+    "offers": [
+      {
+        "qty": 1,
+        "price": 650
+      },
+      {
+        "qty": 2,
+        "price": 1200
+      },
+      {
+        "qty": 3,
+        "price": 1750
+      }
+    ],
+    "colors": [
+      {
+        "id": "navy",
+        "name": "كحلي",
+        "hex": "#22304d"
+      },
+      {
+        "id": "beige",
+        "name": "بيج",
+        "hex": "#d6bd9b"
+      },
+      {
+        "id": "grey",
+        "name": "رمادي فاتح",
+        "hex": "#c6c9ce"
+      },
+      {
+        "id": "black",
+        "name": "أسود",
+        "hex": "#151515"
+      },
+      {
+        "id": "olive",
+        "name": "زيتي",
+        "hex": "#6b7048"
+      }
+    ],
+    "sizes": [
+      32,
+      34,
+      36,
+      38,
+      40,
+      42,
+      44
+    ],
+    "sizeChart": [
+      {
+        "size": 32,
+        "height": "155 - 160",
+        "weight": "60 - 67"
+      },
+      {
+        "size": 34,
+        "height": "160 - 175",
+        "weight": "68 - 75"
+      },
+      {
+        "size": 36,
+        "height": "175 - 185",
+        "weight": "76 - 83"
+      },
+      {
+        "size": 38,
+        "height": "175 - 185",
+        "weight": "84 - 92"
+      },
+      {
+        "size": 40,
+        "height": "175 - 195",
+        "weight": "93 - 101"
+      },
+      {
+        "size": 42,
+        "height": "175 - 195",
+        "weight": "102 - 110"
+      },
+      {
+        "size": 44,
+        "height": "175 - 195",
+        "weight": "111 - 120"
+      }
+    ],
+    "sizeNote": "ملحوظة: هذه المقاسات إسترشادية وقد تختلف من شخص لآخر، وذلك باختلاف طبيعة الجسم، وخصوصاً البطن والسمانة والمعصمة."
+  }
+}

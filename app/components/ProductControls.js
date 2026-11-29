@@ -1,0 +1,153 @@
+'use client';
+/* أجزاء صفحة المنتج التفاعلية: العروض، اللون، المقاس، إضافة للسلة، نسخ اللينك، جدول المقاسات */
+import { useStore } from './StoreProvider';
+import { LinkIcon, ChevronDown } from './Icons';
+
+export function CopyLinkButton() {
+  const { T, showToast } = useStore();
+  const copy = () => {
+    let url = location.origin + location.pathname.replace(/\/+$/, '');
+    if (location.search) url += location.search;
+    let settled = false;
+    const done = () => { if (settled) return; settled = true; showToast(T('toast.copied')); };
+    const fallback = () => {
+      if (settled) return;
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) done(); else { settled = true; showToast(T('toast.link', { url })); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, fallback);
+      setTimeout(() => { if (!settled) fallback(); }, 700);
+    } else fallback();
+  };
+  return (
+    <button className="copy-btn" id="copyLink" type="button" onClick={copy}>
+      <LinkIcon />
+      {T('product.copy')}
+    </button>
+  );
+}
+
+export function OffersBlock() {
+  const { product, T, money, sel, setQty, waLink } = useStore();
+  if (!product || product.offers.length < 2) return null;
+  const first = product.offers[0].price;
+  return (
+    <section className="block">
+      <div className="block-head"><h2>{T('product.qty')}</h2><span className="hint">{T('product.qtyHint')}</span></div>
+      <div className="offers" id="offers">
+        {product.offers.map((o) => {
+          const save = first * o.qty - o.price;
+          const label = o.qty === 1 ? T('product.qty1') : (o.qty === 2 ? T('product.qty2') : T('product.qtyN', { n: o.qty }));
+          return (
+            <button type="button" key={o.qty} className={'offer' + (sel.qty === Number(o.qty) ? ' is-on' : '')}
+              data-qty={o.qty} data-price={o.price} onClick={() => setQty(o.qty)}>
+              <span className="offer-radio" />
+              <span className="offer-main">
+                <span className="offer-title">{label}</span>
+                <span className={'offer-sub' + (save > 0 ? ' is-save' : '')}>
+                  {save > 0 ? T('product.save', { amount: money(save) }) : T('product.basePrice')}
+                </span>
+              </span>
+              <span className="offer-price">{money(o.price)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mini-note">
+        {T('product.bulkAsk')} <a href={waLink(T('product.waBulk', { title: product.title }))} id="bulkWhats">{T('product.bulkLink')}</a>
+      </p>
+    </section>
+  );
+}
+
+export function ColorsBlock() {
+  const { product, T, sel, setColor } = useStore();
+  if (!product || !product.colors.length) return null;
+  return (
+    <section className="block colors-block">
+      <div className="block-head">
+        <h2>{T('product.color')}</h2>
+        <span className={'chosen' + (sel.color ? ' is-set' : '')} id="colorChosen">{sel.color ? sel.colorName : T('product.pickColor')}</span>
+      </div>
+      <div className="colors" id="colors">
+        {product.colors.map((c) => (
+          <button type="button" key={c.id} className={'color' + (sel.color === c.id ? ' is-on' : '')}
+            data-color={c.id} data-name={c.name} aria-label={c.name} onClick={() => setColor(c.id, c.name)}>
+            <span className="color-dot" style={{ background: c.hex }} />
+            <span className="color-name">{c.name}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function SizesBlock({ hasChart }) {
+  const { product, T, sel, setSize, setSizeModal } = useStore();
+  if (!product || !product.sizes.length) return null;
+  return (
+    <section className="block sizes-block">
+      <div className="block-head">
+        <h2>{T('product.size')}</h2>
+        {hasChart ? <button className="link-btn" id="openSizes" type="button" onClick={() => setSizeModal(true)}>{T('product.sizeChart')}</button> : null}
+      </div>
+      <div className="sizes" id="sizes">
+        {product.sizes.map((s) => (
+          <button type="button" key={s} className={'size' + (sel.size === Number(s) ? ' is-on' : '')} data-size={s} onClick={() => setSize(s)}>{s}</button>
+        ))}
+      </div>
+      <label className="size-select">
+        <select value={sel.size || ''} aria-label={T('product.size')} onChange={(e) => { if (e.target.value) setSize(e.target.value); }}>
+          <option value="" disabled>{T('product.chooseSize')}</option>
+          {product.sizes.map((s) => (<option key={s} value={s}>{s}</option>))}
+        </select>
+        <ChevronDown />
+      </label>
+      <p className="mini-note">{T('product.sizeUnsure')} {hasChart ? T('product.sizeUnsureChart') : T('product.sizeUnsureWa')}</p>
+    </section>
+  );
+}
+
+export function AddButton() {
+  const { T, addToCart } = useStore();
+  return (
+    <section className="block">
+      <button className="btn btn-outline" id="addBtn" type="button" onClick={addToCart}>{T('product.add')}</button>
+    </section>
+  );
+}
+
+export function SizeModal({ chart, note }) {
+  const { T, sizeModal, setSizeModal } = useStore();
+  if (!chart.length) return null;
+  return (
+    <div className="modal" id="sizeModal" hidden={!sizeModal} onClick={(e) => { if (e.target === e.currentTarget) setSizeModal(false); }}>
+      <div className="modal-card">
+        <div className="drawer-head">
+          <h2>{T('product.sizeChart')}</h2>
+          <button className="icon-btn" id="closeSizes" type="button" aria-label={T('cart.close')} onClick={() => setSizeModal(false)}>✕</button>
+        </div>
+        <div className="table-wrap">
+          <table className="size-table">
+            <thead><tr><th>{T('size.header')}</th><th>{T('size.height')}</th><th>{T('size.weight')}</th></tr></thead>
+            <tbody id="sizeTableBody2">
+              {chart.map((r, i) => (
+                <tr key={i}><td>{r.size}</td><td className="num">{r.height}</td><td className="num">{r.weight}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mini-note">{note}</p>
+      </div>
+    </div>
+  );
+}
