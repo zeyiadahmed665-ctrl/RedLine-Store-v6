@@ -456,11 +456,12 @@ a{color:inherit}
   display:flex;
   flex-direction:column;
   transform:translateX(-102%);
-  transition:transform .25s ease;
+  visibility:hidden;
+  transition:transform .25s ease,visibility 0s linear .25s;
   box-shadow:0 0 40px rgba(0,0,0,.2);
 }
 html[dir="rtl"] .drawer{transform:translateX(102%)}
-.drawer.is-open{transform:translateX(0) !important}
+.drawer.is-open{transform:translateX(0) !important;visibility:visible;transition:transform .25s ease,visibility 0s}
 .drawer-head{
   display:flex;align-items:center;justify-content:space-between;
   padding:14px 16px;
@@ -742,8 +743,9 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
 /* ================= إرسال الطلب ================= */
 /* حقل مصيدة السبام — مخفي عن الناس وظاهر للبوتات */
 .hp-wrap{
-  position:absolute!important;left:-9999px!important;top:auto;
-  width:1px;height:1px;overflow:hidden;
+  position:absolute!important;
+  width:1px;height:1px;margin:-1px;overflow:hidden;
+  opacity:0;pointer-events:none;
   clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;
 }
 .btn[disabled]{opacity:.6;cursor:progress;box-shadow:none;transform:none}
