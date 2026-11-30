@@ -274,7 +274,7 @@ function renderPanel({ products, storeName, storageMode, ordersDb, error }) {
     state.idx = i;
     state.work = i >= 0 ? JSON.parse(JSON.stringify(state.products[i])) : {
       title: '', titleEn: '', subtitle: '', subtitleEn: '', description: '', descriptionEn: '',
-      price: 650, offers: [{qty:1,price:650},{qty:2,price:1200},{qty:3,price:1750}],
+      price: '', offers: [],
       sizes: [32,34,36,38,40,42,44], colors: [{name:'كحلي',hex:'#22304d'},{name:'أسود',hex:'#151515'}],
       images: [], active: true
     };
@@ -287,7 +287,7 @@ function renderPanel({ products, storeName, storageMode, ordersDb, error }) {
   function closeEditor(){ $('ov').classList.remove('on'); state.idx = -1; state.work = null; }
 
   function editorHtml(p){
-    var price2 = 0, price3 = 0;
+    var price2 = '', price3 = '';
     (p.offers||[]).forEach(function(o){ if (+o.qty === 2) price2 = o.price; if (+o.qty === 3) price3 = o.price; });
     var thumbs = (p.images||[]).map(function(src, k){
       return '<div class="thumb">' +
