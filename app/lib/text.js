@@ -81,3 +81,15 @@ export function makeUrls(baseUrl, lang) {
   };
   return { abs, pageUrl, altUrl, ogImage, selfUrl: (p) => altUrl(p, lang) };
 }
+
+// الملحوظة بتتقسم لعنوان (ملحوظة / Note) والنص، عشان العنوان يظهر بارز
+export function splitNote(note) {
+  const s = String(note || '').trim();
+  const m = s.match(/^(ملحوظة|ملاحظة|note)\s*[:：]\s*/i);
+  return m ? s.slice(m[0].length) : s;
+}
+
+// ترتيب جدول المقاسات تصاعدياً من الأصغر للأكبر
+export function sortChart(chart) {
+  return (Array.isArray(chart) ? chart.slice() : []).sort((a, b) => Number(a.size) - Number(b.size));
+}

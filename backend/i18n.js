@@ -89,6 +89,8 @@ const DICT = {
     'sp.none': '—',
 
     'size.header': 'المقاس',
+    'size.noteLabel': 'ملحوظة',
+    'wa.title': 'واتساب للاستفسارات والشكاوى',
     'size.height': 'الطول (سم)',
     'size.weight': 'الوزن (كجم)',
 
@@ -121,7 +123,7 @@ const DICT = {
     'order.errRate': 'وصلتنا طلبات كتير من الرقم ده. كلمنا على واتساب.',
     'order.errBusy': 'السيرفر مشغول دلوقتي. جرب تاني بعد لحظة أو كلمنا على واتساب.',
 
-    'footer.wa': 'واتساب: {phone}',
+    'footer.wa': 'واتساب للاستفسارات والشكاوى: {phone}',
     'footer.delivery': 'مدة التوصيل: {value}',
     'footer.exchange': 'الاستبدال: {value}',
 
@@ -248,6 +250,8 @@ const DICT = {
     'sp.none': '—',
 
     'size.header': 'Size',
+    'size.noteLabel': 'Note',
+    'wa.title': 'WhatsApp for inquiries & complaints',
     'size.height': 'Height (cm)',
     'size.weight': 'Weight (kg)',
 
@@ -280,7 +284,7 @@ const DICT = {
     'order.errRate': 'Too many orders from this number. Please message us on WhatsApp.',
     'order.errBusy': 'The server is busy. Try again in a moment or message us on WhatsApp.',
 
-    'footer.wa': 'WhatsApp: {phone}',
+    'footer.wa': 'WhatsApp for inquiries & complaints: {phone}',
     'footer.delivery': 'Delivery time: {value}',
     'footer.exchange': 'Exchange: {value}',
 

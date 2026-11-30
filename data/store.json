@@ -1,7 +1,7 @@
 {
   "storeName": "RedLine",
-  "whatsapp": "201066591773",
-  "whatsappDisplay": "01066591773",
+  "whatsapp": "201002006673",
+  "whatsappDisplay": "01002006673",
   "baseUrl": "",
   "cacheSeconds": 60,
   "ticker": [
@@ -84,7 +84,7 @@
       "free": true,
       "text": "Free shipping"
     },
-    "sizeNote": "Note: these measurements are a guide and can differ from person to person, depending on body shape, especially the waist and calf."
+    "sizeNote": "Note: these sizes are a guide and may differ from person to person because body types vary, especially for heavier or slimmer builds."
   },
   "defaults": {
     "offers": [
@@ -174,6 +174,6 @@
         "weight": "111 - 120"
       }
     ],
-    "sizeNote": "ملحوظة: هذه المقاسات إسترشادية وقد تختلف من شخص لآخر، وذلك باختلاف طبيعة الجسم، وخصوصاً البطن والسمانة والمعصمة."
+    "sizeNote": "ملحوظة: هذه المقاسات استرشادية وقد تختلف من شخص لآخر، وذلك لاختلاف طبيعة الجسم، وخصوصًا في حالة السمنة والنحافة."
   }
 }

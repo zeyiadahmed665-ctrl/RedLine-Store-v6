@@ -3,8 +3,8 @@
    عدّل الألوان من المتغيرات اللي تحت
    ===================================================== */
 :root{
-  --red:#d71920;
-  --red-dark:#b01218;
+  --red:#e1131b;
+  --red-dark:#b50d14;
   --ink:#111111;
   --ink-2:#3f3f46;
   --muted:#71717a;
@@ -96,15 +96,7 @@ a{color:inherit}
   border-bottom:1px solid var(--line);
 }
 .brand{display:flex;align-items:center;gap:8px;text-decoration:none}
-.brand-mark{
-  width:30px;height:30px;border-radius:9px;
-  background:var(--red);color:#fff;
-  display:grid;place-items:center;
-  font-weight:900;font-size:17px;
-  transform:skewX(-8deg);
-}
-.brand-text{font-weight:900;font-size:18px;letter-spacing:1px}
-.brand-text span{color:var(--red)}
+.brand-logo{display:block;height:30px;width:auto;max-width:100%}
 .header-actions{display:flex;align-items:center;gap:8px}
 .lang-btn{
   height:34px;min-width:40px;
@@ -390,8 +382,7 @@ a{color:inherit}
   border-top:1px solid var(--line);
   margin-top:8px;
 }
-.footer-brand{font-weight:900;font-size:19px;letter-spacing:1px}
-.footer-brand span{color:var(--red)}
+.footer-logo{display:block;height:34px;width:auto;margin:0 auto}
 .footer-line{color:var(--muted);font-size:12.5px;margin:4px 0 12px}
 .footer-wa{
   display:inline-block;
@@ -652,8 +643,7 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
 
   /* الهيدر */
   .header{padding:12px 32px}
-  .brand-mark{width:34px;height:34px;font-size:19px;border-radius:10px}
-  .brand-text{font-size:20px}
+    .brand-logo{height:36px}
   .cart-btn{width:44px;height:44px}
   .lang-btn{height:44px;min-width:48px;font-size:12.5px}
   .ticker{height:40px}
@@ -737,7 +727,7 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
   .toast{bottom:96px}
 
   .footer{padding:30px 0 36px}
-  .footer-brand{font-size:22px}
+  .footer-logo{height:40px}
 }
 
 /* ================= إرسال الطلب ================= */
@@ -783,7 +773,7 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
 /* ================= المقاسات والأسعار (قلب صفحة المنتج) ================= */
 .sp-block{
   background:
-    radial-gradient(120% 80% at 100% 0%, rgba(215,25,32,.22), transparent 55%),
+    radial-gradient(120% 80% at 100% 0%, rgba(225,19,27,.22), transparent 55%),
     linear-gradient(165deg,#141416 0%,#1d1d21 55%,#101012 100%);
   border:1px solid rgba(255,255,255,.06);
   border-radius:22px;
@@ -792,7 +782,7 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
   box-shadow:0 22px 45px rgba(0,0,0,.18);
 }
 .sp-head{text-align:center;margin-bottom:16px}
-.sp-kicker{display:inline-block;font-size:10px;letter-spacing:.28em;font-weight:800;color:#e6c07a;margin-bottom:6px}
+.sp-kicker{display:inline-block;font-size:10px;letter-spacing:.2em;font-weight:800;color:#ff4d54;margin-bottom:6px}
 .sp-head h2{margin:0;font-size:21px;font-weight:900;letter-spacing:-.2px}
 .sp-sub{margin:6px auto 0;max-width:420px;font-size:12px;line-height:1.7;color:#a7a7b0}
 .sp-grid{display:grid;grid-template-columns:1fr;gap:12px}
@@ -807,7 +797,7 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
 .sp-ic{
   width:28px;height:28px;border-radius:9px;flex:0 0 auto;
   display:grid;place-items:center;
-  background:rgba(255,255,255,.08);color:#e6c07a;
+  background:rgba(255,255,255,.08);color:#ff4d54;
 }
 .sp-chart-card .sp-ic{background:#f4f4f5;color:var(--red)}
 .sp-ic svg{width:15px;height:15px;display:block}
@@ -822,25 +812,21 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
 .sp-offers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .sp-offer{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:10px 12px;border-radius:12px;
-  background:rgba(255,255,255,.04);
-  border:1px solid rgba(255,255,255,.07);
+  min-height:68px;padding:10px 14px;border-radius:14px;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 3px 0 0 var(--red);
 }
-.sp-offer.is-best{
-  background:linear-gradient(135deg,rgba(215,25,32,.30),rgba(215,25,32,.10));
-  border-color:rgba(215,25,32,.55);
-  box-shadow:0 6px 18px rgba(215,25,32,.18);
-}
+html[dir="rtl"] .sp-offer{box-shadow:inset -3px 0 0 var(--red)}
 .sp-offer-q{display:flex;flex-direction:column;gap:2px;font-size:12.5px;font-weight:700;color:#e8e8ec}
 .sp-offer-save{font-size:10px;font-weight:800;color:#7ee2a8}
 .sp-offer-p{
-  display:flex;align-items:baseline;gap:4px;
-  font-size:22px;font-weight:900;letter-spacing:-.5px;white-space:nowrap;
+  display:flex;align-items:baseline;gap:4px;direction:ltr;
+  font-size:22px;font-weight:900;letter-spacing:-.5px;white-space:nowrap;color:#fff;
 }
 .sp-offer-p i{font-size:10.5px;font-weight:700;font-style:normal;color:#a7a7b0}
-.sp-offer.is-best .sp-offer-p{color:#ff6b70}
 .sp-foot{display:flex;align-items:center;gap:7px;margin:12px 2px 0;font-size:11px;color:#a7a7b0;line-height:1.6}
-.sp-foot svg{width:14px;height:14px;flex:0 0 auto;color:#e6c07a}
+.sp-foot svg{width:14px;height:14px;flex:0 0 auto;color:#ff4d54}
 
 .sp-chart-table{width:100%;border-collapse:collapse;font-size:12.5px}
 .sp-chart-table th{
@@ -858,8 +844,22 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
   min-width:30px;height:26px;padding:0 6px;border-radius:8px;
   background:#111;color:#fff;font-weight:900;font-size:12.5px;
 }
-.sp-chart-table .num{font-variant-numeric:tabular-nums;letter-spacing:.2px}
-.sp-note{margin:10px 2px 0;font-size:10.5px;line-height:1.7;color:#71717a}
+.sp-chart-table .num{font-variant-numeric:tabular-nums;letter-spacing:.2px;unicode-bidi:isolate;direction:ltr}
+.sp-chart-table th{white-space:nowrap}
+
+/* ملحوظة المقاسات: بارزة */
+.size-note{
+  display:flex;align-items:flex-start;gap:10px;
+  margin:12px 0 0;padding:10px 12px;border-radius:12px;
+  background:#fff1f1;border:1px solid #f5c2c4;
+  font-size:12px;line-height:1.75;color:#3f3f46;
+}
+.size-note-label{
+  flex:0 0 auto;padding:1px 10px;border-radius:999px;
+  background:var(--red);color:#fff;font-size:12px;font-weight:900;line-height:1.7;
+}
+.size-note.is-modal{margin-top:12px}
+.size-table td.size-cell{font-weight:900}
 
 @media (min-width:900px){
   .sp-block{padding:26px 22px 22px;border-radius:26px}
@@ -890,9 +890,7 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
    ===================================================== */
 @media (max-width:520px){
   :root{
-    --red:#dd8a35;
-    --red-dark:#c9772a;
-    --ink:#1b1d26;
+    --ink:#111111;
     --soft:#f4f4f5;
     --line:#e9e9ec;
   }
@@ -914,8 +912,7 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
     border-bottom:0;
   }
   .brand{grid-column:2;grid-row:1;justify-self:center}
-  .brand-mark{display:none}
-  .brand-text{font-size:24px;font-weight:900;letter-spacing:.5px}
+    .brand-logo{height:32px}
   .header-actions{display:contents}
   .lang-btn{
     grid-column:1;grid-row:1;justify-self:start;
@@ -1022,7 +1019,7 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
   .copy-btn{margin-top:12px}
 
   .offer{background:var(--soft);border:1.5px solid transparent;border-radius:12px}
-  .offer.is-on{background:#fff7ee;border-color:var(--red)}
+  .offer.is-on{background:#fff6f6;border-color:var(--red)}
 
   /* اللون والمقاس في صف واحد */
   .opt-row{
@@ -1076,10 +1073,8 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
   .mini-card-title,.mini-card-price{padding:0}
   .mini-card-price{color:var(--red)}
   .sp-block{margin:10px 16px 18px;background:
-    radial-gradient(120% 80% at 100% 0%,rgba(221,138,53,.22),transparent 55%),
+    radial-gradient(120% 80% at 100% 0%,rgba(225,19,27,.22),transparent 55%),
     linear-gradient(165deg,#15161b 0%,#1d1f26 55%,#101116 100%)}
-  .sp-offer.is-best{background:linear-gradient(135deg,rgba(221,138,53,.30),rgba(221,138,53,.10));border-color:rgba(221,138,53,.55);box-shadow:0 6px 18px rgba(221,138,53,.16)}
-  .sp-offer.is-best .sp-offer-p{color:#f3b469}
   .footer{background:var(--soft);border-top:0;margin-top:14px}
 
   /* السلة بتفتح من الهيدر، فزرار السلة العايم مش لازم. واتساب فاضل */

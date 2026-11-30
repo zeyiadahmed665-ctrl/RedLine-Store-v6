@@ -12,8 +12,7 @@ export default function Header() {
         <Link className="back-btn" href={link('/')} aria-label={T('product.back')}><BackIcon /></Link>
       ) : null}
       <Link className="brand" href={link('/')} aria-label={store.storeName}>
-        <span className="brand-mark">R</span>
-        <span className="brand-text">RED<span>LINE</span></span>
+        <img className="brand-logo" src="/assets/img/logo.png" alt={store.storeName || 'Red Line'} width="150" height="31" />
       </Link>
       <div className="header-actions">
         <a className="lang-btn" id="langBtn" href={`?lang=${other}`} hrefLang={other} lang={other}

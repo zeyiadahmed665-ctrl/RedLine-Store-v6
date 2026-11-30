@@ -9,7 +9,7 @@ export default function Floating() {
     : T('product.waAskStore', { store: store.storeName || 'RedLine' }));
   return (
     <div className="floating">
-      <a className="fab fab-wa" id="fabWa" href={href} aria-label={T('product.bulkLink')}><WaIcon /></a>
+      <a className="fab fab-wa" id="fabWa" href={href} aria-label={T('product.bulkLink')} title={T('wa.title')}><WaIcon /></a>
       <button className="fab fab-cart" id="fabCart" type="button" aria-label={T('cart.aria')} onClick={openDrawer}>
         <CartIcon />
         <span className="cart-badge" id="fabBadge" hidden={cartCount === 0}>{cartCount}</span>
