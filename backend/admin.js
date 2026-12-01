@@ -10,7 +10,7 @@ const ADMIN_SLUG = 'rl-ops-7k2x9';
 const { renderLogin, renderPanel } = require('./admin-render');
 const auth = require('./admin-auth');
 const pstore = require('./products-store');
-const { STORE, slugify, normalizeFallback, parseSizes } = require('./store');
+const { STORE, slugify, normalizeFallback, parseSizes, loadStore } = require('./store');
 const db = require('./db');
 
 /* القيم الافتراضية للمتجر: بتتملّي بيها حقول المنتج الناقصة في اللوحة،
@@ -195,6 +195,16 @@ async function currentProducts() {
   return list.map(withEffectiveDefaults);
 }
 
+/* إعدادات المتجر الحالية، ومنها اختيارات البانر */
+async function currentStoreSettings() {
+  try {
+    return await loadStore();
+  } catch (e) {
+    console.error('[admin] settings read failed:', e && e.message);
+    return STORE;
+  }
+}
+
 /* ───────────── عرض/تصدير الطلبات ───────────── */
 
 function orderJson(o) {
@@ -258,7 +268,14 @@ module.exports = async function handler(req, res) {
   /* ---------- API ---------- */
   if (action === 'state') {
     if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
-    return sendJson(res, 200, { ok: true, products: await currentProducts(), storage: pstore.storageMode(), ordersDb: db.dbConfigured() });
+    const settings = await currentStoreSettings();
+    return sendJson(res, 200, {
+      ok: true,
+      products: await currentProducts(),
+      heroProductSlugs: Array.isArray(settings.heroProductSlugs) ? settings.heroProductSlugs : [],
+      storage: pstore.storageMode(),
+      ordersDb: db.dbConfigured()
+    });
   }
 
   /* ---------- الطلبات (من قاعدة البيانات) ---------- */
@@ -327,8 +344,32 @@ module.exports = async function handler(req, res) {
     const body = parseBody(raw, req);
     const list = normalizeList(body.products);
     if (!list.length) return sendJson(res, 400, { ok: false, error: 'empty' });
+
+    const heroWasSent = Array.isArray(body.heroProductSlugs);
+    if (heroWasSent && !db.dbConfigured()) {
+      return sendJson(res, 500, { ok: false, error: 'settings-storage' });
+    }
+
     try {
       await pstore.writeProductsRaw(list);
+
+      if (heroWasSent) {
+        const settings = await currentStoreSettings();
+        const availableSlugs = new Set(list.map((p) => p.slug));
+        const heroProductSlugs = [...new Set(
+          body.heroProductSlugs
+            .filter((slug) => typeof slug === 'string')
+            .map((slug) => slug.trim())
+            .filter((slug) => availableSlugs.has(slug))
+        )].slice(0, 4);
+
+        const d = await db.getDb();
+        if (!d || typeof d.writeSettings !== 'function') {
+          return sendJson(res, 500, { ok: false, error: 'settings-storage' });
+        }
+        await d.writeSettings({ ...settings, heroProductSlugs });
+      }
+
       return sendJson(res, 200, { ok: true, products: list });
     } catch (e) {
       console.error('[admin] save failed:', e && e.message);
@@ -365,8 +406,10 @@ module.exports = async function handler(req, res) {
   }
   let products = [];
   try { products = await currentProducts(); } catch (e) { products = BUNDLED; }
+  const settings = await currentStoreSettings();
   return sendHtml(res, 200, renderPanel({
     products: products,
+    heroProductSlugs: Array.isArray(settings.heroProductSlugs) ? settings.heroProductSlugs : [],
     storeName: STORE.storeName,
     storageMode: pstore.storageMode(),
     ordersDb: db.dbConfigured()

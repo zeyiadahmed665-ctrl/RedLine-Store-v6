@@ -64,6 +64,18 @@ button{font-family:inherit}
 .otable td a{color:var(--red);text-decoration:none;font-weight:700}
 .savebar .st{font-size:12.5px;color:var(--muted);font-weight:700;flex:1}
 .savebar .st.dirty{color:var(--red)}
+.hero-admin{padding:14px;margin-bottom:16px}
+.hero-admin-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.hero-admin-head h2{font-size:16px;margin:0;font-weight:900}
+.hero-admin-head .count{font-size:12px;color:var(--muted);font-weight:700}
+.hero-admin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.hero-admin-item{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--line);border-radius:11px;min-width:0}
+.hero-admin-item.selected{border-color:var(--red);background:#fff8f8}
+.hero-admin-item img{width:48px;height:58px;object-fit:cover;border-radius:7px;background:var(--soft);flex:0 0 auto}
+.hero-admin-item input{width:18px;height:18px;accent-color:var(--red);flex:0 0 auto}
+.hero-admin-item .name{font-size:12px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
+.hero-admin-item.disabled{opacity:.5}
+.hero-admin-note{font-size:11.5px;color:var(--muted);margin-top:9px}
 
 /* نافذة التعديل */
 .ov{position:fixed;inset:0;background:rgba(17,17,17,.5);z-index:40;display:none;padding:12px;overflow:auto}
@@ -146,8 +158,9 @@ function renderLogin({ error, setupMissing }) {
 }
 
 /* ---------- لوحة التحكم ---------- */
-function renderPanel({ products, storeName, storageMode, ordersDb, error }) {
+function renderPanel({ products, heroProductSlugs, storeName, storageMode, ordersDb, error }) {
   const data = JSON.stringify(products || []).replace(/</g, '\\u003c');
+  const heroData = JSON.stringify(Array.isArray(heroProductSlugs) ? heroProductSlugs.slice(0, 4) : []).replace(/</g, '\\u003c');
   const banner = storageMode === 'mongodb'
     ? `<div class="banner" style="background:#eef7ee;border-color:#cde8cd;color:#1c6b1c"><b>قاعدة البيانات متصلة:</b> المنتجات والطلبات بتتحفظ في MongoDB، والصور على Vercel Blob.</div>`
     : storageMode === 'blob'
@@ -176,6 +189,14 @@ function renderPanel({ products, storeName, storageMode, ordersDb, error }) {
 <div class="wrap">
   ${banner}
   ${error ? `<div class="banner" style="background:#fff2f2;border-color:#ffd4d6;color:#b01218">${esc(error)}</div>` : ''}
+  <section class="card hero-admin">
+    <div class="hero-admin-head">
+      <h2>منتجات البانر الرئيسي</h2>
+      <span class="count" id="heroCount"></span>
+    </div>
+    <div class="hero-admin-grid" id="heroChoices"></div>
+    <div class="hero-admin-note">اختار لحد 4 منتجات. لازم المنتج يكون متاح للبيع وعنده صورة. ترتيب الاختيار هو ترتيب العرض في البانر.</div>
+  </section>
   <div class="toolbar">
     <h1>المنتجات</h1>
     <span class="count" id="count"></span>
@@ -209,7 +230,8 @@ function renderPanel({ products, storeName, storageMode, ordersDb, error }) {
   const extra = `<script>
 (function(){
   var PRODUCTS = ${data};
-  var state = { products: PRODUCTS.slice(), dirty: false, idx: -1, work: null };
+  var HERO_SLUGS = ${heroData};
+  var state = { products: PRODUCTS.slice(), heroProductSlugs: HERO_SLUGS.slice(), dirty: false, idx: -1, work: null };
 
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -245,7 +267,37 @@ function renderPanel({ products, storeName, storageMode, ordersDb, error }) {
     return o.map(function(x){ return x.qty + ' بـ ' + (Number(x.price)||0).toLocaleString('en-US'); }).join(' · ');
   }
 
+  function renderHeroSelector(){
+    var wrap = $('heroChoices');
+    var count = $('heroCount');
+    var selected = state.heroProductSlugs;
+    count.textContent = selected.length + ' / 4 منتجات مختارة';
+
+    var choices = state.products.filter(function(p){
+      return p && p.slug && p.images && p.images[0];
+    });
+
+    if (!choices.length){
+      wrap.innerHTML = '<div class="empty" style="grid-column:1/-1">أضف منتجات متاحة بصور عشان تقدر تختارها للبانر.</div>';
+      return;
+    }
+
+    wrap.innerHTML = choices.map(function(p){
+      var isSelected = selected.indexOf(p.slug) !== -1;
+      var disabled = p.active === false;
+      return '<label class="hero-admin-item ' + (isSelected ? 'selected ' : '') + (disabled ? 'disabled' : '') + '">' +
+        '<input type="checkbox" data-hero="' + esc(p.slug) + '" ' +
+          (isSelected ? 'checked ' : '') + (disabled ? 'disabled ' : '') +
+          (!isSelected && selected.length >= 4 ? 'disabled ' : '') + '>' +
+        '<img src="' + esc(p.images[0]) + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+        '<span class="name">' + esc(p.title || 'منتج بدون اسم') +
+          (disabled ? '<br><small>متوقف</small>' : '') + '</span>' +
+      '</label>';
+    }).join('');
+  }
+
   function render(){
+    renderHeroSelector();
     var list = $('list');
     $('count').textContent = state.products.length + ' منتج';
     if (!state.products.length){
@@ -451,6 +503,28 @@ function renderPanel({ products, storeName, storageMode, ordersDb, error }) {
     toast('اتضاف — متنساش تضغط حفظ');
   });
 
+  document.addEventListener('change', function(e){
+    var hero = e.target.closest && e.target.closest('[data-hero]');
+    if (!hero) return;
+
+    var slug = hero.getAttribute('data-hero');
+    var index = state.heroProductSlugs.indexOf(slug);
+
+    if (hero.checked && index === -1) {
+      if (state.heroProductSlugs.length >= 4) {
+        hero.checked = false;
+        toast('مسموح باختيار 4 منتجات فقط');
+        return;
+      }
+      state.heroProductSlugs.push(slug);
+    } else if (!hero.checked && index !== -1) {
+      state.heroProductSlugs.splice(index, 1);
+    }
+
+    markDirty(true);
+    renderHeroSelector();
+  });
+
   document.addEventListener('click', function(e){
     var ed = e.target.closest && e.target.closest('[data-edit]');
     if (ed) { openEditor(Number(ed.getAttribute('data-edit'))); return; }
@@ -459,7 +533,9 @@ function renderPanel({ products, storeName, storageMode, ordersDb, error }) {
       var i = Number(dl.getAttribute('data-del'));
       var p = state.products[i];
       if (p && confirm('تحذف "' + (p.title || 'المنتج') + '"؟')) {
+        var removedSlug = p.slug;
         state.products.splice(i, 1);
+        state.heroProductSlugs = state.heroProductSlugs.filter(function(slug){ return slug !== removedSlug; });
         markDirty(true);
         render();
       }
@@ -470,7 +546,7 @@ function renderPanel({ products, storeName, storageMode, ordersDb, error }) {
     var btn = this;
     btn.disabled = true;
     btn.textContent = 'بنحفظ...';
-    fetch('?action=save', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ products: state.products }) })
+    fetch('?action=save', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ products: state.products, heroProductSlugs: state.heroProductSlugs }) })
       .then(function(r){ return r.json(); })
       .then(function(res){
         btn.textContent = 'حفظ التغييرات';

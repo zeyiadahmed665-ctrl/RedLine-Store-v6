@@ -1,6 +1,7 @@
 import PageShell from './components/PageShell';
 import OrderForm from './components/OrderForm';
 import HomeShop from './components/HomeShop';
+import SafeImg from './components/SafeImg';
 import { Ticker as _T, TrustBlock } from './components/Server';
 import { getLang, getUrls, getStore, getProducts, makeT, govName } from './lib/server';
 import { loc, money, storeText, linkFor } from './lib/text';
@@ -47,14 +48,54 @@ export default async function HomePage() {
     image: p.images[0],
     href: linkFor(lang, '/product/' + p.slug)
   }));
+  const selectedHeroSlugs = Array.isArray(store.heroProductSlugs)
+    ? store.heroProductSlugs.slice(0, 4)
+    : [];
+  const heroProducts = selectedHeroSlugs
+    .map((slug) => products.find((p) => p.slug === slug))
+    .filter((p) => p && p.active !== false && Array.isArray(p.images) && p.images[0]);
   const govs = (store.governorates || []).map((g) => ({ value: g, label: govName(g, lang) }));
 
   return (
     <PageShell store={store} products={products} lang={lang}>
       <main className="page">
-        <section className="block hero">
-          <h1>{store.storeName}</h1>
-          <p className="subtitle">{storeText(store, lang, 'footerLine', '')}</p>
+        <section
+          className={'home-hero' + (heroProducts.length ? ' has-products n-' + heroProducts.length : '')}
+          aria-label={lang === 'en' ? 'Featured products' : 'منتجات مختارة'}
+        >
+          <div className="home-hero-head">
+            <div className="home-hero-logo-wrap">
+              <img className="home-hero-logo" src="/assets/img/logo.png" alt="REDLINE" />
+            </div>
+            <span className="home-hero-kicker">STREETWEAR</span>
+            <h1>{lang === 'en' ? 'Featured collection' : (<>اختيارات{' '}<span className="hl-red">Red</span>{' '}<span className="hl-white">Line</span></>)}</h1>
+            <p>{lang === 'en' ? storeText(store, lang, 'footerLine', '') : 'ريد لاين --- أصل الحكاية'}</p>
+            <a className="home-hero-cta" href="#order">
+              <span>{lang === 'en' ? 'Order now' : 'اطلب الآن'}</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </a>
+          </div>
+
+          {heroProducts.length > 0 && (
+            <div className="home-hero-products">
+              {heroProducts.map((product) => {
+                const title = loc(product, lang).title;
+                return (
+                  <a
+                    className="home-hero-product"
+                    href={linkFor(lang, '/product/' + product.slug)}
+                    key={product.slug}
+                  >
+                    <SafeImg src={product.images[0]} alt={title} loading="lazy" />
+                    <span className="hp-info">
+                      <b>{title}</b>
+                      <i>{money(product.price, lang)}</i>
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          )}
         </section>
         <HomeShop items={items} countLabel={countLabel} />
         <TrustBlock store={store} lang={lang} />

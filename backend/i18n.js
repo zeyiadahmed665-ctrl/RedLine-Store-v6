@@ -94,7 +94,7 @@ const DICT = {
     'size.height': 'الطول (سم)',
     'size.weight': 'الوزن (كجم)',
 
-    'order.title': 'اطلب دلوقتي',
+    'order.title': 'اطلب الآن',
     'order.noAccount': 'من غير حساب',
     'order.intro': 'املا بياناتك وهنوصّل طلبك للمخزن على طول، وهنتصل بيك نأكد قبل الشحن.',
     'order.name': 'الاسم',

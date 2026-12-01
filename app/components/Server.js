@@ -83,10 +83,10 @@ export function SizePriceBlock({ product: p, store, lang, t, money }) {
               <span className="sp-badge is-light">{t('sp.chartBadge')}</span>
             </div>
             <table className="sp-chart-table">
-              <thead><tr><th>{t('size.weight')}</th><th>{t('size.height')}</th><th>{t('size.header')}</th></tr></thead>
+              <thead><tr><th>{t('size.header')}</th><th>{t('size.weight')}</th><th>{t('size.height')}</th></tr></thead>
               <tbody id="sizeTableBody">
                 {chart.map((r, i) => (
-                  <tr key={i}><td className="num" dir="ltr">{r.weight}</td><td className="num" dir="ltr">{r.height}</td><td className="sp-size"><span>{r.size}</span></td></tr>
+                  <tr key={i}><td className="sp-size"><span>{r.size}</span></td><td className="num" dir="ltr">{r.weight}</td><td className="num" dir="ltr">{r.height}</td></tr>
                 ))}
               </tbody>
             </table>

@@ -140,10 +140,10 @@ export function SizeModal({ chart, note }) {
         </div>
         <div className="table-wrap">
           <table className="size-table">
-            <thead><tr><th>{T('size.weight')}</th><th>{T('size.height')}</th><th>{T('size.header')}</th></tr></thead>
+            <thead><tr><th>{T('size.header')}</th><th>{T('size.weight')}</th><th>{T('size.height')}</th></tr></thead>
             <tbody id="sizeTableBody2">
               {sortChart(chart).map((r, i) => (
-                <tr key={i}><td className="num" dir="ltr">{r.weight}</td><td className="num" dir="ltr">{r.height}</td><td className="size-cell">{r.size}</td></tr>
+                <tr key={i}><td className="size-cell">{r.size}</td><td className="num" dir="ltr">{r.weight}</td><td className="num" dir="ltr">{r.height}</td></tr>
               ))}
             </tbody>
           </table>
