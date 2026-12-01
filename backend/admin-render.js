@@ -289,7 +289,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
         '<input type="checkbox" data-hero="' + esc(p.slug) + '" ' +
           (isSelected ? 'checked ' : '') + (disabled ? 'disabled ' : '') +
           (!isSelected && selected.length >= 4 ? 'disabled ' : '') + '>' +
-        '<img src="' + esc(p.images[0]) + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+        '<img src="' + esc(p.images[0]) + '" alt="" onerror="this.style.visibility=\\'hidden\\'">' +
         '<span class="name">' + esc(p.title || 'منتج بدون اسم') +
           (disabled ? '<br><small>متوقف</small>' : '') + '</span>' +
       '</label>';
