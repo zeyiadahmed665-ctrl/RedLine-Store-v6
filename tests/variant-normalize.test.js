@@ -151,6 +151,29 @@ test('orphan variant with unknown size is rejected in strict mode', () => {
   assert.match(errors[0], /references a size that no longer exists/);
 });
 
+test('malformed variant sizes are rejected in strict mode without rounding or digit extraction', () => {
+  for (const bad of [32.4, '32.4', '32abc', -32, '-32', '', null, true, {}]) {
+    const { variants, errors } = run([variant({ size: bad })], STRICT);
+    assert.equal(variants.length, 0, 'size=' + JSON.stringify(bad));
+    assert.equal(errors.length, 1, 'size=' + JSON.stringify(bad));
+    assert.match(errors[0], /invalid size/);
+  }
+});
+
+test('numeric-string whole variant size is accepted in strict mode', () => {
+  const { variants, errors } = run([variant({ size: '32' })], STRICT);
+  assert.deepEqual(errors, []);
+  assert.equal(variants.length, 1);
+  assert.equal(variants[0].size, 32);
+});
+
+test('non-strict variant size keeps legacy rounding behavior', () => {
+  const { variants, errors } = run([variant({ size: 32.4 })], LENIENT);
+  assert.deepEqual(errors, []);
+  assert.equal(variants.length, 1);
+  assert.equal(variants[0].size, 32);
+});
+
 test('a fully valid variant passes through strict mode intact', () => {
   const input = variant({});
   const { variants, errors } = run([input], STRICT);
