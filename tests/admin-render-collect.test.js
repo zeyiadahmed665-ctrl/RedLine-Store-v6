@@ -183,6 +183,16 @@ test('unchanged counted value keeps its original stockCountedAt', () => {
   assert.equal(variants[0].stockCountedAt, COUNTED_AT);
 });
 
+test('unchanged counted numeric-string stock keeps its original stockCountedAt', () => {
+  const legacyCounted = { ...COUNTED, stock: '5' };
+  const result = applyStockEdit(legacyCounted, '5', NOW);
+  assert.deepEqual(result, {
+    stock: 5,
+    needsStockCount: false,
+    stockCountedAt: COUNTED_AT
+  });
+});
+
 test('a new valid counted value stamps the current time', () => {
   const v = collectedVariant(UNCOUNTED, '7', '');
   assert.equal(v.stock, 7);
