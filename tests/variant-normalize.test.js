@@ -91,7 +91,7 @@ test('decimal stock is rejected in strict mode (number and string forms)', () =>
 });
 
 test('non-numeric stock is rejected in strict mode (text, boolean, object, NaN)', () => {
-  for (const bad of ['abc', true, {}, NaN]) {
+  for (const bad of ['abc', '0x10', '5e0', true, {}, NaN]) {
     const { variants, errors } = run([variant({ stock: bad })], STRICT);
     assert.equal(variants.length, 0, 'stock=' + String(bad));
     assert.equal(errors.length, 1, 'stock=' + String(bad));
@@ -152,7 +152,7 @@ test('orphan variant with unknown size is rejected in strict mode', () => {
 });
 
 test('malformed variant sizes are rejected in strict mode without rounding or digit extraction', () => {
-  for (const bad of [32.4, '32.4', '32abc', -32, '-32', '', null, true, {}]) {
+  for (const bad of [32.4, '32.4', '32abc', '0x20', '3.2e1', -32, '-32', '', null, true, {}]) {
     const { variants, errors } = run([variant({ size: bad })], STRICT);
     assert.equal(variants.length, 0, 'size=' + JSON.stringify(bad));
     assert.equal(errors.length, 1, 'size=' + JSON.stringify(bad));
