@@ -1,0 +1,113 @@
+'use strict';
+/* =========================================================
+   variant-normalize.js — توحيد معالجة متغيرات المنتج (لون × مقاس)
+
+   مصدر واحد للحقيقة بيستخدمه مسار الحفظ في لوحة التحكم
+   (backend/admin.js) ومسار التشغيل/العرض (backend/store.js)،
+   عشان المسارين مينحرفوش عن بعض تاني.
+
+   القواعد:
+   - المتغير السليم بيعدّي زي ما هو، بما فيه:
+       sku, stock, lowStockThreshold, active,
+       needsStockCount, stockCountedAt
+   - needsStockCount: لو جاي boolean بيتحفظ زي ما هو. لو مش
+     موجود بنستنتجه: المخزون اللي لسه متعدّش (stock === null)
+     يبقى needsStockCount = true.
+   - stockCountedAt: بيتحفظ زي ما هو (نص أو null).
+   - المتغير اليتيم (لون أو مقاس مش موجود على المنتج) أو
+     المكرر (نفس اللون × المقاس مرتين):
+       strict = true  (حفظ اللوحة): بيرجع خطأ واضح في errors
+                      والحفظ كله بيترفض — مفيش حذف صامت أبداً.
+       strict = false (التشغيل): بيستبعد المتغير غير السليم
+                      عشان الموقع ميقعش بسبب بيانات قديمة،
+                      ونتائج المتغيرات السليمة مطابقة تماماً
+                      لنتائج وضع strict.
+   ========================================================= */
+
+function str(v, max) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+function num(v) {
+  const n = Number(String(v == null ? '' : v).replace(/[^\d.]/g, ''));
+  return isFinite(n) ? n : 0;
+}
+function optionalCount(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+}
+
+function normalizeVariants(rawVariants, colors, sizes, options) {
+  const strict = !!(options && options.strict);
+  const colorIds = new Set(
+    (Array.isArray(colors) ? colors : []).map((c) => c && String(c.id || '')).filter(Boolean)
+  );
+  const sizeSet = new Set(
+    (Array.isArray(sizes) ? sizes : []).map((s) => Math.round(num(s))).filter((n) => n > 0)
+  );
+
+  const out = [];
+  const errors = [];
+  const seen = new Set();
+
+  (Array.isArray(rawVariants) ? rawVariants : []).forEach((raw, i) => {
+    if (!raw || typeof raw !== 'object') {
+      if (strict) errors.push('Variant #' + (i + 1) + ' is not a valid variant object. Fix or remove it before saving.');
+      return;
+    }
+
+    const colorId = str(raw.colorId, 60);
+    const size = Math.round(num(raw.size));
+    const sku = str(raw.sku, 80);
+    const label = 'Variant #' + (i + 1) +
+      ' (colorId "' + (colorId || '?') + '", size ' + (size || '?') + (sku ? ', SKU "' + sku + '"' : '') + ')';
+
+    if (!colorId || !colorIds.has(colorId)) {
+      if (strict) {
+        errors.push(label + ' references a color that no longer exists on this product. ' +
+          'Restore that color, reassign the variant to an existing color, or delete the variant before saving.');
+      }
+      return;
+    }
+    if (!(size > 0) || !sizeSet.has(size)) {
+      if (strict) {
+        errors.push(label + ' references a size that no longer exists on this product. ' +
+          'Restore that size, reassign the variant to an existing size, or delete the variant before saving.');
+      }
+      return;
+    }
+
+    const key = colorId + ':' + size;
+    if (seen.has(key)) {
+      if (strict) {
+        errors.push(label + ' duplicates another variant with the same color and size. ' +
+          'Keep only one variant for each color × size combination.');
+      }
+      return;
+    }
+    seen.add(key);
+
+    const stock = optionalCount(raw.stock);
+    const needsStockCount = typeof raw.needsStockCount === 'boolean'
+      ? raw.needsStockCount
+      : stock === null;
+    const stockCountedAt = (raw.stockCountedAt === null || raw.stockCountedAt === undefined || raw.stockCountedAt === '')
+      ? null
+      : str(raw.stockCountedAt, 40) || null;
+
+    out.push({
+      colorId,
+      size,
+      sku,
+      stock,
+      lowStockThreshold: optionalCount(raw.lowStockThreshold),
+      active: raw.active !== false,
+      needsStockCount,
+      stockCountedAt
+    });
+  });
+
+  return { variants: out, errors };
+}
+
+module.exports = { normalizeVariants };

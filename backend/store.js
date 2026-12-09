@@ -7,6 +7,7 @@
 const STORE = require('../data/store.json');
 const FALLBACK_RAW = require('../data/products.json');
 const pstore = require('./products-store.js');
+const { normalizeVariants } = require('./variant-normalize');
 const database = require('./db');
 
 const D = STORE.defaults || {};
@@ -203,6 +204,16 @@ function buildProduct(fields) {
   let sizeChart = chart.filter((r) => sizes.indexOf(Number(r.size)) !== -1);
   if (sizeChart.length < 2) sizeChart = chart.slice();
 
+  // نفس قاعدة اللوحة بالظبط (variant-normalize): المتغيرات السليمة بتعدّي
+  // كاملة، وغير السليمة بتستبعد هنا بس عشان الموقع ميقعش من بيانات قديمة —
+  // الحفظ من اللوحة هو اللي بيرفضها بخطأ واضح
+  const variants = normalizeVariants(
+    fields.variants,
+    Array.isArray(fields.colors) ? fields.colors : [],
+    sizes,
+    { strict: false }
+  ).variants;
+
   return {
     slug: fields.slug,
     title: fields.title,
@@ -219,6 +230,7 @@ function buildProduct(fields) {
     offers,
     price: offers.length ? offers[0].price : 0,
     colors: fields.colors,
+    variants,
     sizes,
     sizeChart,
     sizeNote: D.sizeNote || '',
@@ -253,6 +265,7 @@ function normalizeFallback(raw) {
         price: offers.length ? offers[0].price : 0,
         extraOffers: offers.filter((o) => o.qty !== 1),
         colors: p.colors || DEFAULT_COLORS,
+        variants: Array.isArray(p.variants) ? p.variants : [],
         sizes: parseSizes(p.sizes && p.sizes.length ? p.sizes : (D.sizes || [])),
         images: (p.images || []).map(normalizeImage).filter(Boolean),
         subtitle: p.subtitle || '',

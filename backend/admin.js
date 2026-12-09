@@ -12,6 +12,7 @@ const auth = require('./admin-auth');
 const pstore = require('./products-store');
 const { STORE, slugify, normalizeFallback, parseSizes, loadStore } = require('./store');
 const db = require('./db');
+const { normalizeVariants } = require('./variant-normalize');
 
 /* القيم الافتراضية للمتجر: بتتملّي بيها حقول المنتج الناقصة في اللوحة،
    عشان الحفظ ميمسحش السعر ولا المقاسات ولا الألوان */
@@ -118,6 +119,7 @@ function hex(v) {
 function normalizeList(list) {
   const used = new Set();
   const out = [];
+  const errors = [];
   for (const raw of (Array.isArray(list) ? list.slice(0, MAX_PRODUCTS) : [])) {
     if (!raw || typeof raw !== 'object') continue;
     const title = str(raw.title, 120);
@@ -147,13 +149,52 @@ function normalizeList(list) {
       if (n2 > 0 && n2 < 100 && sizes.indexOf(n2) === -1) sizes.push(n2);
     });
 
-    const colors = [];
+    /* مُعرّفات الألوان: الموجود بيتحفظ زي ما هو بالظبط — من غير slugify ولا
+       إعادة كتابة — عشان ارتباط المتغيرات بالألوان ميتكسرش. التوليد بيحصل
+       بس للون ملوش ID، وبنفس قواعد السيرفر (slugify للاسم). */
+    const colorEntries = [];
     (Array.isArray(raw.colors) ? raw.colors : []).forEach((c) => {
       if (!c) return;
       const name = str(c.name, 30);
       if (!name) return;
-      colors.push({ id: slugify(name) || 'c' + (colors.length + 1), name: name, hex: hex(c.hex) });
+      // تحقق من النوع والطول: الـ ID لازم يكون نص، وبيتنضف ويتقص عند 60 حرف
+      const existingId = typeof c.id === 'string' ? str(c.id, 60) : '';
+      colorEntries.push({ name, hex: hex(c.hex), existingId });
     });
+
+    // مرّة أولى: تسجيل كل الـ IDs الموجودة كما هي، واكتشاف أي تكرار بينها.
+    // الـ ID الموجود عمره ما يتغيّر ولا ياخد لاحقة — التكرار خطأ وبس.
+    const usedColorIds = new Set();
+    for (const entry of colorEntries) {
+      if (!entry.existingId) continue;
+      if (usedColorIds.has(entry.existingId)) {
+        errors.push('Product "' + (title || slug) + '" (' + slug + '): duplicate color ID "' + entry.existingId +
+          '" is used by more than one color. Give each color a unique ID, or remove the ID from one of them so a new one can be generated, then save again.');
+      } else {
+        usedColorIds.add(entry.existingId);
+      }
+    }
+
+    // مرّة تانية: الموجود بيعدّي زي ما هو، والمفقود بيتولّد من الاسم مع
+    // تجنّب أي تعارض مع الموجود أو المولّد قبله (لاحقة -2، -3...)
+    const colors = colorEntries.map((entry, idx) => {
+      if (entry.existingId) return { id: entry.existingId, name: entry.name, hex: entry.hex };
+      const baseId = slugify(entry.name) || 'c' + (idx + 1);
+      let id = baseId;
+      let suffix = 2;
+      while (usedColorIds.has(id)) id = baseId + '-' + suffix++;
+      usedColorIds.add(id);
+      return { id, name: entry.name, hex: entry.hex };
+    });
+
+    // المقاسات الفعلية: مقاسات المنتج، ولو فاضية نستخدم الافتراضية — عشان
+    // المتغيرات متتحذفش بصمت لما المنتج معتمد على المقاسات الافتراضية
+    const effectiveSizes = sizes.length ? sizes : DEFAULT_SIZES.slice();
+    const vres = normalizeVariants(raw.variants, colors, effectiveSizes, { strict: true });
+    for (const e of vres.errors) {
+      errors.push('Product "' + (title || slug) + '" (' + slug + '): ' + e);
+    }
+    const variants = vres.variants;
 
     const images = [];
     (Array.isArray(raw.images) ? raw.images : []).forEach((src) => {
@@ -173,13 +214,14 @@ function normalizeList(list) {
       descriptionEn: str(raw.descriptionEn, 1200),
       price: price,
       offers: offers,
-      sizes: sizes.length ? sizes : (STORE.defaults && STORE.defaults.sizes) || [],
+      sizes: effectiveSizes,
       colors: colors,
+      variants: variants,
       images: images,
       active: raw.active !== false
     });
   }
-  return out;
+  return { list: out, errors };
 }
 
 /* المنتجات اللي بتظهر في اللوحة: المحفوظة، وإلا النسخة المدمجة */
@@ -342,7 +384,16 @@ module.exports = async function handler(req, res) {
     }
     const raw = await readBody(req);
     const body = parseBody(raw, req);
-    const list = normalizeList(body.products);
+    const normalized = normalizeList(body.products);
+    if (normalized.errors.length) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'variants',
+        message: 'Validation failed and nothing was saved. ' + normalized.errors.join(' '),
+        details: normalized.errors
+      });
+    }
+    const list = normalized.list;
     if (!list.length) return sendJson(res, 400, { ok: false, error: 'empty' });
 
     const heroWasSent = Array.isArray(body.heroProductSlugs);
