@@ -14,6 +14,7 @@
    ========================================================= */
 const { getDb } = require('./db');
 const { loadProducts } = require('./store');
+const { sizeToken } = require('./variant-normalize');
 
 const MAX_PER_HOUR = 4;
 const DUPLICATE_WINDOW_MIN = 20;
@@ -101,23 +102,40 @@ module.exports = async function handler(req, res) {
   for (const it of itemsIn) {
     const slug = String((it && it.slug) || '').trim();
     const qty = Math.round(Number(it && it.qty));
-    const size = Math.round(Number(it && it.size));
+    const size = sizeToken(it && it.size);
+    const colorId = String((it && it.colorId) || '').trim().slice(0, 60);
     const product = bySlug.get(slug);
-    if (!product || !(qty >= 1 && qty <= 10) || !(size > 0)) return send(res, 200, { ok: false, error: 'invalid' });
+    if (!product || !(qty >= 1 && qty <= 10) || size === null) return send(res, 200, { ok: false, error: 'invalid' });
+
+    // لا نثق في الاسم أو اللون المرسل من المتصفح: نتحقق من ID والمقاس
+    // مقابل كتالوج المنتج المحفوظ على السيرفر.
+    const color = (Array.isArray(product.colors) ? product.colors : [])
+      .find((c) => c && String(c.id || '') === colorId);
+    const sizeExists = Array.isArray(product.sizes) &&
+      product.sizes.some((s) => sizeToken(s) === size);
+    if (!color || !sizeExists) return send(res, 200, { ok: false, error: 'invalid' });
+
+    // لو المنتج يستخدم Variants صريحة، لازم التركيبة نفسها تكون موجودة ومفعّلة.
+    const variants = Array.isArray(product.variants) ? product.variants : [];
+    if (variants.length) {
+      const variant = variants.find((v) => v && v.colorId === colorId && sizeToken(v.size) === size);
+      if (!variant || variant.active === false) return send(res, 200, { ok: false, error: 'invalid' });
+    }
     const price = linePrice(product, qty);
     if (!(price > 0)) return send(res, 200, { ok: false, error: 'invalid' });
     total += price;
     items.push({
       slug,
       title: product.title,
-      color: String(it.color || '').slice(0, 60),
+      colorId,
+      color: String(color.name || '').slice(0, 60),
       size,
       qty,
       price
     });
   }
 
-  const itemsKey = items.map((i) => [i.slug, i.color, i.size, i.qty].join('|')).sort().join(' ~ ');
+  const itemsKey = items.map((i) => [i.slug, i.colorId, i.size, i.qty].join('|')).sort().join(' ~ ');
 
   /* ── حماية من السبام والتكرار ── */
   const now = new Date();
