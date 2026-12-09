@@ -278,6 +278,15 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
   /* ---------- product variants (color x size) ---------- */
   function variantKey(colorId, size){ return String(colorId || '') + ':' + Number(size); }
 
+  /* Stored data can contain damaged variant entries (null, or any
+     non-object value) if it was written by older code or edited by
+     hand. The editor must never crash on them and never silently
+     drop them: they render as locked warning rows, and collect()
+     carries them through untouched at their original positions.
+     Only the admin can remove one, deliberately, via its own
+     remove button - exactly like orphan variants. */
+  function isVariantObject(v){ return !!v && typeof v === 'object' && !Array.isArray(v); }
+
   /* Exact mirror of slugify() in backend/store.js, including the full Arabic
      TRANSLIT table (diacritics and tatweel map to ''). Used ONLY to generate
      IDs for colors that do not have one yet, so a client-generated ID is the
@@ -362,7 +371,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     resolveColorIds(work.colors || []);
     if (!Array.isArray(work.variants)) work.variants = [];
     var have = {};
-    work.variants.forEach(function(v){ have[variantKey(v.colorId, v.size)] = 1; });
+    work.variants.forEach(function(v){ if (isVariantObject(v)) have[variantKey(v.colorId, v.size)] = 1; });
     var added = 0;
     (work.colors || []).forEach(function(c){
       (work.sizes || []).forEach(function(sz){
@@ -477,6 +486,12 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
 
     var colorById = colorMapById(p.colors || []);
     var vRows = (p.variants || []).map(function(v, k){
+      if (!isVariantObject(v)) {
+        return '<tr class="orphan">' +
+          '<td colspan="7"><b>⚠ متغير تالف</b><div style="font-size:10.5px">قيمة مخزّنة مش صالحة — مش هتتعدّل ولا هتتحذف لوحدها</div></td>' +
+          '<td><button class="btn btn-ghost btn-sm" type="button" data-vrm="' + k + '">✕</button></td>' +
+        '</tr>';
+      }
       var c = colorById[v.colorId];
       var uncounted = v.needsStockCount !== false || v.stock == null;
       var low = !uncounted && v.lowStockThreshold != null && Number(v.stock) <= Number(v.lowStockThreshold);
@@ -495,8 +510,9 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
         '<td><button class="btn btn-ghost btn-sm" type="button" data-vrm="' + k + '">✕</button></td>' +
       '</tr>';
     }).join('');
-    var vUncounted = (p.variants || []).filter(function(v){ return v.needsStockCount !== false || v.stock == null; }).length;
-    var vOrphans = (p.variants || []).filter(function(v){ return !colorById[v.colorId]; }).length;
+    var vUncounted = (p.variants || []).filter(function(v){ return isVariantObject(v) && (v.needsStockCount !== false || v.stock == null); }).length;
+    var vOrphans = (p.variants || []).filter(function(v){ return isVariantObject(v) && !colorById[v.colorId]; }).length;
+    var vCorrupt = (p.variants || []).filter(function(v){ return !isVariantObject(v); }).length;
     var variantsHtml =
       '<div class="f"><label>متغيرات المنتج (لون × مقاس)</label>' +
       '<div class="vsummary">' + (p.variants || []).length + ' متغير' + (vUncounted ? ' · ' + vUncounted + ' لسه متعدّش' : '') + '</div>' +
@@ -506,6 +522,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       '<button class="btn btn-ghost btn-sm" type="button" id="genVariants" style="margin-top:8px">＋ توليد التركيبات الناقصة</button>' +
       '<div class="hint">التوليد بيضيف الناقص بس ومبيغيّرش أي متغير موجود. المتغير الجديد بيبدأ «لسه متعدّش» (مخزونه فاضي) لحد ما تكتب مخزونه بنفسك — وكتابة أي رقم، حتى صفر، بتسجّله كمعدود بتاريخ دلوقتي. الصفر المعدود بيظهر كرقم 0، واللي متعدّش بيظهر مكانه «متعدّش».</div>' +
       (vOrphans ? '<div class="vwarn">⚠ فيه ' + vOrphans + ' متغير مربوط بلون مش موجود على المنتج. الحفظ هيترفض لحد ما ترجّع اللون أو تحذف المتغير — المتغيرات مش هتتحذف ولا هتتنقل لوحدها.</div>' : '') +
+      (vCorrupt ? '<div class="vwarn">⚠ فيه ' + vCorrupt + ' متغير تالف في البيانات المخزّنة. المتغيرات دي مش هتتعدّل ولا هتتحذف لوحدها — والحفظ هيترفض من الخادم لحد ما تحذفها بنفسك بعلامة ✕ أو تصلّح البيانات.</div>' : '') +
       '</div>';
 
     return '' +
@@ -565,6 +582,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     p.colors = cs;
     var nowIso = new Date().toISOString();
     var vs = [];
+    var byIdx = {};
     document.querySelectorAll('[data-vsku]').forEach(function(inp){
       var k = inp.getAttribute('data-vsku');
       var orig = (p.variants || [])[Number(k)] || {};
@@ -573,7 +591,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       var actInp = document.querySelector('[data-vactive="' + k + '"]');
       var st = applyStockEdit(orig, stockInp ? stockInp.value : '', nowIso);
       var lowRaw = lowInp ? String(lowInp.value).trim() : '';
-      vs.push({
+      var cv = {
         colorId: orig.colorId, size: orig.size,
         sku: inp.value.trim(),
         stock: st.stock,
@@ -581,9 +599,27 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
         active: actInp ? !!actInp.checked : true,
         needsStockCount: st.needsStockCount,
         stockCountedAt: st.stockCountedAt
-      });
+      };
+      vs.push(cv);
+      byIdx[k] = cv;
     });
-    if (document.querySelectorAll('[data-vsku]').length || p.variants) p.variants = vs;
+    if (document.querySelectorAll('[data-vsku]').length || p.variants) {
+      var origList = p.variants || [];
+      var hasCorrupt = origList.some(function(v){ return !isVariantObject(v); });
+      if (hasCorrupt) {
+        /* Damaged entries have no editable row, so they never reach
+           vs. Carry them through at their original positions instead
+           of silently dropping them from the stored data; valid
+           entries are replaced by their collected rows, which are
+           keyed by their original row index (data-vsku). */
+        p.variants = origList.map(function(orig, idx){
+          if (!isVariantObject(orig)) return orig;
+          return Object.prototype.hasOwnProperty.call(byIdx, idx) ? byIdx[idx] : orig;
+        });
+      } else {
+        p.variants = vs;
+      }
+    }
     return p;
   }
 

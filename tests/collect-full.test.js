@@ -186,6 +186,7 @@ function buildPanel(rows) {
     extractFunction(SCRIPT_SRC, 'parseSizes') + '\n' +
     extractFunction(SCRIPT_SRC, 'rawCountValue') + '\n' +
     extractFunction(SCRIPT_SRC, 'applyStockEdit') + '\n' +
+    extractFunction(SCRIPT_SRC, 'isVariantObject') + '\n' +
     extractFunction(SCRIPT_SRC, 'collect') + '\n' +
     'return collect;'
   );
