@@ -235,13 +235,12 @@ body:has(.rl-admin) { padding-bottom: 0; background: #f1f1f3; }
 
 /* شارات حالة الطلب */
 .rl-admin .stchip { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
-.rl-admin .stchip.st-new { color: #1864ab; background: #e8f3ff; border-color: #bfdcff; }
-.rl-admin .stchip.st-accepted { color: #12643a; background: #eefaf2; border-color: #c9ecd5; }
-.rl-admin .stchip.st-preparing { color: #8a5a00; background: #fff8e6; border-color: #f2d99b; }
-.rl-admin .stchip.st-shipped { color: #5f3dc4; background: #f1edff; border-color: #d9d0ff; }
-.rl-admin .stchip.st-delivered { color: #087f5b; background: #e6fcf5; border-color: #b2e8d5; }
-.rl-admin .stchip.st-cancelled { color: #b01218; background: #fff2f2; border-color: #ffd4d6; }
-.rl-admin .stchip.st-none { color: #8a8a91; background: #f4f4f5; border-color: #e2e2e6; }
+.rl-admin .stchip.st-pending { color: #1864ab; background: #e8f3ff; border-color: #bfdcff; }
+.rl-admin .stchip.st-received { color: #087f5b; background: #e6fcf5; border-color: #b2e8d5; }
+.rl-admin .stchip.st-returned { color: #b01218; background: #fff2f2; border-color: #ffd4d6; }
+.rl-admin .ostat { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rl-admin .ostat-sel { font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid var(--line, #e2e2e6); border-radius: 8px; background: #fff; }
+.rl-admin .ostat-busy { font-size: 11px; color: #71717a; }
 
 /* فلاتر الطلبات وتفاصيلها */
 .rl-admin .ofilters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 12px; margin-bottom: 12px; }

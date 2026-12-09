@@ -1,31 +1,72 @@
 'use client';
 /* =========================================================
-   Orders — قسم الطلبات: بحث وتصفية وتفاصيل
-   البيانات من نفس endpoint الحالي ?action=orders.
-   البحث والتصفية بيشتغلوا على حقول حقيقية من الحمولة
-   (الاسم/التليفون/رقم الطلب، المحافظة، التاريخ).
+   Orders — قسم الطلبات: بحث وتصفية وتفاصيل وتغيير حالة
+   البيانات من نفس endpoint الحالي ?action=orders، وتغيير
+   الحالة من ?action=order-status. البحث والتصفية بيشتغلوا
+   على حقول حقيقية من الحمولة (الاسم/التليفون/رقم الطلب،
+   المحافظة، التاريخ، الحالة المخزّنة).
 
-   ⚠️ حالات الطلبات: الـ Backend الحالي معندوش أي endpoint
-   لتحديث حالة الطلب، والطلبات نفسها بتتحفظ من غير حقل
-   status. عشان كده الحالات هنا عرض وتصفية على المخزّن
-   فعليًا بس — مفيش أي زر أو حفظ وهمي للحالة.
+   حالات الطلبات تلاتة بس: pending (لم يتم الاستلام) /
+   received (تم الاستلام) / returned (مرتجع). تغيير الحالة
+   بيتبعت للخادم الأول، والحالة المحلية مش بتتحدّث غير بعد
+   نجاح الـ API — لو الخادم رفض، الحالة القديمة بتفضل زي
+   ما هي وبتظهر رسالة خطأ واضحة بسبب الرفض. مفيش نجاح وهمي.
    ========================================================= */
 import { useMemo, useState } from 'react';
 import { ordersCsvUrl } from '../lib/adminApi';
-import { filterOrders, governoratesOf, statusCounts, ORDER_STATUSES, fmtMoney } from '../lib/stats';
+import { filterOrders, governoratesOf, statusCounts, statusOf, ORDER_STATUSES, fmtMoney } from '../lib/stats';
 import StatusChip from './StatusChip';
 
 function fmtWhen(at) {
   try { return new Date(at).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' }); } catch (e) { return ''; }
 }
 
-export default function Orders({ ordersDb, orders, failed, onReload }) {
+/* اختيار الحالة: chip بالحالة الحالية + قائمة بالتالت حالات.
+   أثناء الحفظ القائمة بتتعطّل، والقيمة المعروضة بتفضل الحالة
+   المخزّنة لحد ما الخادم يأكد التغيير. */
+function StatusControl({ order, busy, onChange }) {
+  const current = statusOf(order);
+  return (
+    <span className="ostat">
+      <StatusChip order={order} />
+      <select
+        className="ostat-sel"
+        value={current}
+        disabled={busy}
+        aria-label="تغيير حالة الطلب"
+        onChange={(e) => { if (e.target.value !== current) onChange(order, e.target.value); }}
+      >
+        {ORDER_STATUSES.map((s) => (
+          <option key={s.key} value={s.key}>{s.label}</option>
+        ))}
+      </select>
+      {busy ? <span className="ostat-busy">بيحفظ...</span> : null}
+    </span>
+  );
+}
+
+export default function Orders({ ordersDb, orders, failed, onReload, onStatusChange }) {
   const [q, setQ] = useState('');
   const [gov, setGov] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [status, setStatus] = useState('all');
   const [openId, setOpenId] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [statusMsg, setStatusMsg] = useState(null);
+
+  async function handleStatusChange(order, nextStatus) {
+    if (!onStatusChange || busyId) return;
+    setBusyId(order.orderId);
+    setStatusMsg(null);
+    const result = await onStatusChange(order.orderId, nextStatus);
+    setBusyId(null);
+    if (result && result.ok) {
+      setStatusMsg({ ok: true, text: 'اتحفظت حالة الطلب ' + order.orderId + ': ' + (ORDER_STATUSES.find((s) => s.key === nextStatus) || {}).label });
+    } else {
+      setStatusMsg({ ok: false, text: 'حالة الطلب ' + order.orderId + ' متغيّرتش: ' + ((result && result.message) || 'حصلت مشكلة، جرب تاني') });
+    }
+  }
 
   const govs = useMemo(() => governoratesOf(orders || []), [orders]);
   const counts = useMemo(() => statusCounts(orders || []), [orders]);
@@ -45,9 +86,7 @@ export default function Orders({ ordersDb, orders, failed, onReload }) {
     );
   }
 
-  const statusChips = [{ key: 'all', label: 'الكل' }]
-    .concat(ORDER_STATUSES)
-    .concat([{ key: 'none', label: 'بدون حالة محفوظة' }]);
+  const statusChips = [{ key: 'all', label: 'الكل' }].concat(ORDER_STATUSES);
 
   return (
     <>
@@ -61,11 +100,11 @@ export default function Orders({ ordersDb, orders, failed, onReload }) {
         <a className="btn btn-primary" href={ordersCsvUrl()} download>تحميل Excel (CSV)</a>
       </div>
 
-      <div className="banner" style={{ background: '#fff' }}>
-        <b>حالات الطلبات</b> (جديد، مقبول، قيد التجهيز، تم الشحن، تم التسليم، ملغي) لسه مش بتتحفظ في قاعدة البيانات —
-        الـ Backend الحالي معندوش تحديث لحالة الطلب، فالطلبات الحالية بتظهر «بدون حالة محفوظة».
-        تفعيل تحديث الحالة محتاج إضافة Backend صغيرة (حقل حالة + action تحديث) — لسه ما اتعملتش.
-      </div>
+      {statusMsg ? (
+        <div className={'banner' + (statusMsg.ok ? ' ok' : ' err')} role={statusMsg.ok ? 'status' : 'alert'}>
+          {statusMsg.text}
+        </div>
+      ) : null}
 
       <div className="ofilters card">
         <input
@@ -140,7 +179,9 @@ export default function Orders({ ordersDb, orders, failed, onReload }) {
                           </span>
                         ))}
                       </td>
-                      <td><StatusChip order={o} /></td>
+                      <td>
+                        <StatusControl order={o} busy={busyId === o.orderId} onChange={handleStatusChange} />
+                      </td>
                       <td style={{ whiteSpace: 'nowrap' }}><b>{fmtMoney(o.total)}</b></td>
                       <td>
                         <button
@@ -164,7 +205,9 @@ export default function Orders({ ordersDb, orders, failed, onReload }) {
                             <p><b>المحافظة:</b> {o.governorate || '—'}</p>
                             <p><b>العنوان:</b> {o.address || '—'}</p>
                             {o.notes ? <p><b>ملاحظات:</b> {o.notes}</p> : null}
-                            <p><b>الحالة:</b> <StatusChip order={o} /></p>
+                            <p><b>الحالة:</b>{' '}
+                              <StatusControl order={o} busy={busyId === o.orderId} onChange={handleStatusChange} />
+                            </p>
                           </div>
                           <div>
                             <h3>بنود الطلب</h3>

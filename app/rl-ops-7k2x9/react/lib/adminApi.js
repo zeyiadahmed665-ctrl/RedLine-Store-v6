@@ -49,6 +49,18 @@ export function fetchOrders() {
   return jsonFetch('orders', { method: 'GET' });
 }
 
+/* تغيير حالة طلب واحد — POST ?action=order-status
+   { orderId, status } والحالات المسموحة هي التلاتة بس:
+   pending / received / returned. الرد الناجح
+   { ok:true, orderId, status } وأي رفض بيرجع ok:false
+   مع error (auth / no-db / invalid / not-found / db). */
+export function updateOrderStatus(orderId, status) {
+  return jsonFetch('order-status', {
+    method: 'POST',
+    body: JSON.stringify({ orderId, status })
+  });
+}
+
 /* رفع صورة (data URL بعد تصغيرها في المتصفح) */
 export function uploadImage(name, data) {
   return jsonFetch('upload', { method: 'POST', body: JSON.stringify({ name, data }) });

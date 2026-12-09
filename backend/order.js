@@ -143,6 +143,10 @@ module.exports = async function handler(req, res) {
       await db.insertOrder({
         orderId,
         at: now,
+        /* حالة الطلب: 3 حالات بس في النظام كله —
+           pending (لم يتم الاستلام) / received (تم الاستلام) /
+           returned (مرتجع). الطلب الجديد بيبدأ pending دايمًا. */
+        status: 'pending',
         name: name.slice(0, 120),
         phone,
         governorate: gov,

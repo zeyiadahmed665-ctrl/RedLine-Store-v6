@@ -19,7 +19,18 @@ import LatestOrders from './LatestOrders';
 import TopProducts from './TopProducts';
 import Customers from './Customers';
 import Reports from './Reports';
-import { fetchOrders } from '../lib/adminApi';
+import { fetchOrders, updateOrderStatus } from '../lib/adminApi';
+import { statusCounts, ORDER_STATUSES } from '../lib/stats';
+import StatusChip from './StatusChip';
+
+/* رسائل رفض تغيير الحالة بالعربي حسب كود خطأ الخادم */
+const STATUS_ERROR_TEXT = {
+  auth: 'انتهت الجلسة — سجل الدخول تاني وحاول مرة كمان',
+  'no-db': 'الطلبات مش مربوطة بقاعدة بيانات، فتغيير الحالة مش متاح في الوضع ده',
+  invalid: 'الحالة المطلوبة مش صالحة',
+  'not-found': 'الطلب ده مش موجود في قاعدة البيانات',
+  db: 'حصلت مشكلة في قاعدة البيانات'
+};
 
 const NAV = [
   { key: 'dashboard', label: 'لوحة التحكم', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
@@ -59,6 +70,25 @@ export default function Dashboard({
   }, []);
 
   useEffect(() => { if (ordersDb) loadOrders(); }, [ordersDb, loadOrders]);
+
+  /* تغيير حالة طلب: بنبعت للخادم الأول، والحالة المحلية مش
+     بتتحدّث غير بعد ما الـ API يأكد الحفظ — عند الرفض بنرجع
+     رسالة السبب والحالة القديمة بتفضل زي ما هي. */
+  const handleOrderStatus = useCallback(async (orderId, nextStatus) => {
+    try {
+      const { data } = await updateOrderStatus(orderId, nextStatus);
+      if (!data || !data.ok) {
+        const code = data && data.error;
+        return { ok: false, message: STATUS_ERROR_TEXT[code] || (data && data.message) || 'الخادم رفض التغيير' };
+      }
+      setOrders((prev) => (Array.isArray(prev)
+        ? prev.map((o) => (o && o.orderId === data.orderId ? { ...o, status: data.status } : o))
+        : prev));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, message: 'معرفناش نوصل للخادم — الحالة متغيّرتش' };
+    }
+  }, []);
 
   useEffect(() => {
     if (saveError && errRef.current) {
@@ -132,6 +162,19 @@ export default function Dashboard({
                     <SalesChart orders={ordersDb ? orders : null} />
                     <TopProducts orders={ordersDb ? orders : null} products={products} />
                   </div>
+                  {ordersDb && Array.isArray(orders) && orders.length ? (
+                    <div className="card" style={{ marginTop: 14 }}>
+                      <h3 style={{ margin: '0 0 10px', fontSize: 14 }}>توزيع الطلبات حسب الحالة</h3>
+                      <div className="schips" style={{ margin: 0 }}>
+                        {ORDER_STATUSES.map((s) => (
+                          <span key={s.key} className="schip" style={{ cursor: 'default' }}>
+                            <StatusChip order={{ status: s.key }} />{' '}
+                            <span className="schip-n">{statusCounts(orders)[s.key] || 0}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                   <LatestOrders orders={ordersDb ? orders : null} onOpenOrders={() => setSection('orders')} />
                 </>
               )}
@@ -161,7 +204,7 @@ export default function Dashboard({
           ) : null}
 
           {section === 'orders' ? (
-            <Orders ordersDb={ordersDb} orders={orders} failed={ordersFailed} onReload={loadOrders} />
+            <Orders ordersDb={ordersDb} orders={orders} failed={ordersFailed} onReload={loadOrders} onStatusChange={handleOrderStatus} />
           ) : null}
 
           {section === 'customers' ? (

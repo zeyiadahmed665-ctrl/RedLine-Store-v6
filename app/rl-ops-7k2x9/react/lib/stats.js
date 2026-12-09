@@ -7,18 +7,19 @@
 
    شكل الطلب زي ما action=orders بيرجعه (orderJson):
    { orderId, at, name, phone, governorate, address, notes,
-     items: [{ slug, title, color, size, qty, price }], total }
+     items: [{ slug, title, color, size, qty, price }], total,
+     status }
    ملحوظة: price في بند الطلب هو سعر السطر كله للكمية
    المطلوبة (سعر عرض الكمية) — فهو إيراد السطر مش سعر القطعة.
    ========================================================= */
 
+/* حالات الطلب الوحيدة في النظام كله — نفس قائمة الخادم
+   (ORDER_STATUSES في backend/admin.js): pending = لم يتم
+   الاستلام، received = تم الاستلام، returned = مرتجع. */
 export const ORDER_STATUSES = [
-  { key: 'new', label: 'جديد' },
-  { key: 'accepted', label: 'مقبول' },
-  { key: 'preparing', label: 'قيد التجهيز' },
-  { key: 'shipped', label: 'تم الشحن' },
-  { key: 'delivered', label: 'تم التسليم' },
-  { key: 'cancelled', label: 'ملغي' }
+  { key: 'pending', label: 'لم يتم الاستلام' },
+  { key: 'received', label: 'تم الاستلام' },
+  { key: 'returned', label: 'مرتجع' }
 ];
 
 const STATUS_KEYS = new Set(ORDER_STATUSES.map((s) => s.key));
@@ -32,12 +33,14 @@ export function fmtMoney(v) {
   return num(v).toLocaleString('en-US');
 }
 
-/* حالة الطلب المخزّنة فعليًا — الطلبات الحالية معندهاش حقل
-   status أصلًا، فالدالة دي بترجع null للي معندوش حالة محفوظة
-   بدل ما نخترع له حالة. */
+/* حالة الطلب المخزّنة فعليًا. الـ API بيرجع status دايمًا:
+   القيمة المخزّنة للطلبات الحديثة، و'pending' كقيمة عرض
+   افتراضية للطلبات القديمة اللي معندهاش حقل status (من غير
+   ما المستند المخزّن يتعدّل). أي قيمة مش من التلات حالات
+   المعروفة بتتعامل كـ pending — نفس قاعدة الخادم بالظبط. */
 export function statusOf(order) {
   const s = order && typeof order.status === 'string' ? order.status.trim().toLowerCase() : '';
-  return STATUS_KEYS.has(s) ? s : null;
+  return STATUS_KEYS.has(s) ? s : 'pending';
 }
 
 export function statusLabel(key) {
@@ -45,14 +48,12 @@ export function statusLabel(key) {
   return found ? found.label : '';
 }
 
-/* عدّ الطلبات حسب الحالة المخزّنة + اللي من غير حالة */
+/* عدّ الطلبات حسب الحالة المخزّنة (التلات حالات بس) */
 export function statusCounts(orders) {
   const counts = {};
   ORDER_STATUSES.forEach((s) => { counts[s.key] = 0; });
-  counts.none = 0;
   (orders || []).forEach((o) => {
-    const s = statusOf(o);
-    if (s) counts[s] += 1; else counts.none += 1;
+    counts[statusOf(o)] += 1;
   });
   return counts;
 }
@@ -191,8 +192,8 @@ export function deriveCustomers(orders) {
 /* فلترة الطلبات بحقول حقيقية من الحمولة:
    q: بحث في الاسم/التليفون/رقم الطلب — governorate: مطابقة
    للمحافظة زي ما هي راجعة — from/to: مدى تاريخي (YYYY-MM-DD
-   بتوقيت القاهرة) — status: حالة مخزّنة أو 'none' للي من غير
-   حالة أو 'all' للكل */
+   بتوقيت القاهرة) — status: واحدة من التلات حالات المخزّنة
+   أو 'all' للكل */
 export function filterOrders(orders, filters) {
   const f = filters || {};
   const q = String(f.q || '').trim().toLowerCase();
@@ -214,9 +215,7 @@ export function filterOrders(orders, filters) {
       if (to && key > to) return false;
     }
     if (status !== 'all') {
-      const s = statusOf(o);
-      if (status === 'none') { if (s !== null) return false; }
-      else if (s !== status) return false;
+      if (statusOf(o) !== status) return false;
     }
     return true;
   });

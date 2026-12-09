@@ -123,18 +123,28 @@ test('topProducts falls back to item title when slug is missing', async () => {
   assert.equal(top[0].qty, 2);
 });
 
-test('statusOf/statusCounts: no stored status means null/none — never invented', async () => {
+test('statusOf/statusCounts: the 3-status model — stored value, pending default for legacy', async () => {
   const s = await loadStats();
-  assert.equal(s.statusOf(ORDERS[0]), null);
-  assert.equal(s.statusOf({ status: 'shipped' }), 'shipped');
-  assert.equal(s.statusOf({ status: 'bogus' }), null);
+  /* التلات حالات بس، بتسمياتهم العربية */
+  assert.deepEqual(s.ORDER_STATUSES.map((x) => x.key), ['pending', 'received', 'returned']);
+  assert.deepEqual(s.ORDER_STATUSES.map((x) => x.label), ['لم يتم الاستلام', 'تم الاستلام', 'مرتجع']);
+  /* اللي معندوش حالة مخزّنة (طلب قديم) بيظهر pending — نفس
+     قيمة العرض الافتراضية اللي الـ API بيرجعها */
+  assert.equal(s.statusOf(ORDERS[0]), 'pending');
+  assert.equal(s.statusOf({ status: 'received' }), 'received');
+  assert.equal(s.statusOf({ status: 'returned' }), 'returned');
+  /* أي قيمة برّه التلات حالات (نموذج الحالات الست القديم مثلًا)
+     بتتعامل كـ pending — مفيش حالة رابعة بتتخترع */
+  assert.equal(s.statusOf({ status: 'shipped' }), 'pending');
+  assert.equal(s.statusOf({ status: 'bogus' }), 'pending');
   const counts = s.statusCounts(ORDERS);
-  assert.equal(counts.none, 3);
-  assert.equal(counts.new, 0);
-  const mixed = s.statusCounts([{ status: 'new' }, { status: 'delivered' }, {}]);
-  assert.equal(mixed.new, 1);
-  assert.equal(mixed.delivered, 1);
-  assert.equal(mixed.none, 1);
+  assert.equal(counts.pending, 3);
+  assert.equal(counts.received, 0);
+  assert.equal(counts.returned, 0);
+  const mixed = s.statusCounts([{ status: 'received' }, { status: 'returned' }, {}]);
+  assert.equal(mixed.received, 1);
+  assert.equal(mixed.returned, 1);
+  assert.equal(mixed.pending, 1);
 });
 
 test('deriveCustomers groups by phone with order history', async () => {
@@ -160,8 +170,8 @@ test('filterOrders: search, governorate, date range, status', async () => {
   assert.equal(s.filterOrders(ORDERS, { governorate: 'القاهرة' }).length, 2);
   assert.equal(s.filterOrders(ORDERS, { from: '2026-12-05', to: '2026-12-05' }).length, 2);
   assert.equal(s.filterOrders(ORDERS, { from: '2026-12-02' }).length, 2);
-  assert.equal(s.filterOrders(ORDERS, { status: 'none' }).length, 3);
-  assert.equal(s.filterOrders(ORDERS, { status: 'new' }).length, 0);
+  assert.equal(s.filterOrders(ORDERS, { status: 'pending' }).length, 3);
+  assert.equal(s.filterOrders(ORDERS, { status: 'received' }).length, 0);
   assert.equal(s.filterOrders(ORDERS, {}).length, 3);
 });
 

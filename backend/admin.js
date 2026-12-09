@@ -254,6 +254,11 @@ async function currentStoreSettings() {
 
 /* ───────────── عرض/تصدير الطلبات ───────────── */
 
+/* حالات الطلب الوحيدة في النظام كله — مفيش غير التلاتة دول:
+   pending = لم يتم الاستلام، received = تم الاستلام،
+   returned = مرتجع. */
+const ORDER_STATUSES = ['pending', 'received', 'returned'];
+
 function orderJson(o) {
   return {
     orderId: o.orderId,
@@ -264,7 +269,12 @@ function orderJson(o) {
     address: o.address,
     notes: o.notes || '',
     items: Array.isArray(o.items) ? o.items : [],
-    total: o.total
+    total: o.total,
+    /* الطلبات القديمة معندهاش حقل status مخزّن: بنعرضها pending
+       كقيمة عرض افتراضية بس — المستند المخزّن نفسه مش بيتعدّل
+       ولا بيُعاد كتابته، والحالة الحقيقية بتتكتب بس لما الأدمن
+       يغيّر حالة الطلب ده فعليًا من اللوحة. */
+    status: o.status || 'pending'
   };
 }
 
@@ -335,6 +345,36 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, { ok: true, db: true, orders: orders.map(orderJson) });
     } catch (e) {
       console.error('[admin] orders:', e && e.message);
+      return sendJson(res, 500, { ok: false, error: 'db' });
+    }
+  }
+
+  /* ---------- تغيير حالة طلب ---------- */
+  if (action === 'order-status' && req.method === 'POST') {
+    if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
+    if (!db.dbConfigured()) return sendJson(res, 400, { ok: false, error: 'no-db' });
+    const raw = await readBody(req);
+    const body = parseBody(raw, req);
+    const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
+    const status = typeof body.status === 'string' ? body.status.trim() : '';
+    if (!orderId || ORDER_STATUSES.indexOf(status) === -1) {
+      return sendJson(res, 400, {
+        ok: false, error: 'invalid',
+        message: 'orderId is required and status must be one of: pending, received, returned.'
+      });
+    }
+    try {
+      const d = await db.getDb();
+      if (!d || typeof d.updateOrderStatus !== 'function') {
+        return sendJson(res, 500, { ok: false, error: 'db' });
+      }
+      const r = await d.updateOrderStatus(orderId, status);
+      if (!r || !r.matched) {
+        return sendJson(res, 404, { ok: false, error: 'not-found', message: 'Order not found.' });
+      }
+      return sendJson(res, 200, { ok: true, orderId, status });
+    } catch (e) {
+      console.error('[admin] order-status:', e && e.message);
       return sendJson(res, 500, { ok: false, error: 'db' });
     }
   }
