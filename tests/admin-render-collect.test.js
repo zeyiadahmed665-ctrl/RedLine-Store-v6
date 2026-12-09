@@ -51,11 +51,14 @@ function extractFunction(src, name) {
 }
 
 const client = new Function(
+  extractFunction(ADMIN_RENDER_SRC, 'serverSlugify') + '\n' +
+  extractFunction(ADMIN_RENDER_SRC, 'resolveColorIds') + '\n' +
+  extractFunction(ADMIN_RENDER_SRC, 'colorMapById') + '\n' +
   extractFunction(ADMIN_RENDER_SRC, 'rawCountValue') + '\n' +
   extractFunction(ADMIN_RENDER_SRC, 'applyStockEdit') + '\n' +
-  'return { rawCountValue: rawCountValue, applyStockEdit: applyStockEdit };'
+  'return { serverSlugify: serverSlugify, resolveColorIds: resolveColorIds, colorMapById: colorMapById, rawCountValue: rawCountValue, applyStockEdit: applyStockEdit };'
 )();
-const { rawCountValue, applyStockEdit } = client;
+const { serverSlugify, resolveColorIds, colorMapById, rawCountValue, applyStockEdit } = client;
 const collectSrc = extractFunction(ADMIN_RENDER_SRC, 'collect');
 
 const NOW = '2026-12-09T12:00:00.000Z';
@@ -209,3 +212,32 @@ test('valid integer threshold passes through raw and is accepted by the server a
   assert.deepEqual(errors, []);
   assert.equal(variants[0].lowStockThreshold, 3);
 });
+
+test('color IDs that match Object.prototype keys are preserved and generated IDs avoid collisions', () => {
+  const colors = [
+    { id: 'constructor', name: 'Existing constructor' },
+    { id: 'toString', name: 'Existing toString' },
+    { id: '__proto__', name: 'Existing proto' },
+    { name: 'constructor' },
+    { name: 'toString' },
+    { name: '__proto__' }
+  ];
+  resolveColorIds(colors);
+  assert.deepEqual(colors.slice(0, 3).map((c) => c.id), ['constructor', 'toString', '__proto__']);
+  assert.deepEqual(colors.slice(3).map((c) => c.id), ['constructor-2', 'to-string', 'proto']);
+});
+
+test('color lookup treats prototype-like IDs as ordinary own keys and missing IDs as missing', () => {
+  const colors = [
+    { id: 'constructor', name: 'Constructor color' },
+    { id: 'toString', name: 'ToString color' },
+    { id: '__proto__', name: 'Proto color' }
+  ];
+  const byId = colorMapById(colors);
+  assert.equal(byId.constructor, colors[0]);
+  assert.equal(byId.toString, colors[1]);
+  assert.equal(byId.__proto__, colors[2]);
+  assert.equal(byId.missing, undefined);
+  assert.equal(Object.getPrototypeOf(byId), null);
+});
+
