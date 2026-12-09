@@ -3,7 +3,7 @@
 import { useStore } from './StoreProvider';
 import { LinkIcon, ChevronDown } from './Icons';
 import SizeNote from './SizeNote';
-import { sortChart } from '../lib/text';
+import { sortChart, num, currencyOf, shippingText } from '../lib/text';
 
 export function CopyLinkButton() {
   const { T, showToast } = useStore();
@@ -35,6 +35,18 @@ export function CopyLinkButton() {
       <LinkIcon />
       {T('product.copy')}
     </button>
+  );
+}
+
+export function PriceRow() {
+  const { product, lang, store, priceFor, sel } = useStore();
+  if (!product) return null;
+  return (
+    <div className="price-row">
+      <span className="price">{num(priceFor(product.slug, sel.qty))}</span>
+      <span className="currency">{currencyOf(lang)}</span>
+      <span className="ship-pill">{shippingText(store, lang)}</span>
+    </div>
   );
 }
 
