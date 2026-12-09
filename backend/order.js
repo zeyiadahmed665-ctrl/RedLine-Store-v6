@@ -55,12 +55,13 @@ function cairoDayKey() {
   return g('year') + g('month') + g('day');
 }
 
-/* سعر الخط على السيرفر: نفس قاعدة الموقع — عرض بنفس الكمية، وإلا سعر القطعة */
+/* سعر الخط على السيرفر: عرض بنفس الكمية بالظبط فقط.
+   لو مفيش عرض مطابق بنرجع 0 والطلب بيترفض (مفيش رجوع لسعر القطعة الواحدة) */
 function linePrice(product, qty) {
-  const offers = Array.isArray(product.offers) ? product.offers : [];
+  const offers = Array.isArray(product && product.offers) ? product.offers : [];
   const exact = offers.find((o) => Number(o.qty) === Number(qty));
-  if (exact) return Number(exact.price);
-  return offers.length ? Number(offers[0].price) : 0;
+  const price = exact ? Number(exact.price) : 0;
+  return price > 0 ? price : 0;
 }
 
 module.exports = async function handler(req, res) {
@@ -171,3 +172,6 @@ module.exports = async function handler(req, res) {
 
   return send(res, 200, { ok: true, id: orderId });
 };
+
+// للاختبارات فقط — مفيش تأثير على الـ handler
+module.exports.linePrice = linePrice;
