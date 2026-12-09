@@ -5,9 +5,9 @@ import OrderForm from '../../components/OrderForm';
 import Gallery from '../../components/Gallery';
 import SafeImg from '../../components/SafeImg';
 import { TrustBlock, SizePriceBlock } from '../../components/Server';
-import { CopyLinkButton, OffersBlock, ColorsBlock, SizesBlock, AddButton, SizeModal } from '../../components/ProductControls';
+import { CopyLinkButton, PriceRow, OffersBlock, ColorsBlock, SizesBlock, AddButton, SizeModal } from '../../components/ProductControls';
 import { getLang, getUrls, getStore, getProductBySlug, makeT, govName } from '../../lib/server';
-import { loc, money, num, currencyOf, shippingText, sizeNote, linkFor } from '../../lib/text';
+import { loc, money, sizeNote, linkFor } from '../../lib/text';
 import { buildMetadata } from '../../lib/meta';
 
 export const dynamic = 'force-dynamic';
@@ -99,11 +99,7 @@ export default async function ProductPage({ params }) {
             <section className="block product-head">
               <h1>{l.title}</h1>
               <p className="subtitle">{l.subtitle}</p>
-              <div className="price-row">
-                <span className="price">{num(p.price)}</span>
-                <span className="currency">{currencyOf(lang)}</span>
-                <span className="ship-pill">{shippingText(store, lang)}</span>
-              </div>
+              <PriceRow />
               {l.description ? <p className="product-desc">{l.description}</p> : null}
               <CopyLinkButton />
             </section>

@@ -93,6 +93,16 @@ async function create(uri, dbName) {
       await orders.insertOne(doc);
     },
 
+    /* تحديث حالة طلب واحد بس: updateOne مستهدف على orderId
+       و$set على حقل status لوحده — مفيش أي حقل تاني بيتلمس،
+       ومفيش أي مستند تاني بيتعدّل. بنرجع عدّادات المطابقة
+       والتعديل عشان المستدعي يفرّق «الطلب مش موجود» (matched 0)
+       عن «اتكتبت فعلًا» (modified 1). */
+    async updateOrderStatus(orderId, status) {
+      const r = await orders.updateOne({ orderId }, { $set: { status } });
+      return { matched: r.matchedCount || 0, modified: r.modifiedCount || 0 };
+    },
+
     async recentOrders(limit) {
       return orders.find({}).sort({ at: -1 }).limit(limit || 100).toArray();
     }

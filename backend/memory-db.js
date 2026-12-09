@@ -53,6 +53,16 @@ function create() {
       S.orders.push(structuredClone(doc));
     },
 
+    /* نفس عقد mongo-db.js بالظبط: تحديث مستهدف لحقل status
+       بس على الطلب المطلوب، وعدّادات matched/modified. */
+    async updateOrderStatus(orderId, status) {
+      const o = S.orders.find((x) => x.orderId === orderId);
+      if (!o) return { matched: 0, modified: 0 };
+      const changed = o.status !== status;
+      o.status = status;
+      return { matched: 1, modified: changed ? 1 : 0 };
+    },
+
     async recentOrders(limit) {
       return S.orders.slice().sort((a, b) => b.at - a.at).slice(0, limit || 100)
         .map((o) => structuredClone(o));

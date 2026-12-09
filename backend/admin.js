@@ -12,6 +12,7 @@ const auth = require('./admin-auth');
 const pstore = require('./products-store');
 const { STORE, slugify, normalizeFallback, parseSizes, loadStore } = require('./store');
 const db = require('./db');
+const { normalizeVariants, sizeToken } = require('./variant-normalize');
 
 /* القيم الافتراضية للمتجر: بتتملّي بيها حقول المنتج الناقصة في اللوحة،
    عشان الحفظ ميمسحش السعر ولا المقاسات ولا الألوان */
@@ -118,6 +119,7 @@ function hex(v) {
 function normalizeList(list) {
   const used = new Set();
   const out = [];
+  const errors = [];
   for (const raw of (Array.isArray(list) ? list.slice(0, MAX_PRODUCTS) : [])) {
     if (!raw || typeof raw !== 'object') continue;
     const title = str(raw.title, 120);
@@ -141,19 +143,63 @@ function normalizeList(list) {
     if (Array.isArray(raw.offers)) raw.offers.forEach((o) => o && pushOffer(o.qty, o.price));
     offers.sort((a, b) => a.qty - b.qty);
 
+    /* المقاسات بتتوحّد بقاعدة sizeToken الموحدة: الرقم الصحيح
+       1..99 أو المقاس الحرفي القياسي (M/L/XL...) — عشان المقاسات
+       الحرفية المخزّنة على منتجات موجودة متسقطش بصمت وتتبدل
+       بالمقاسات الافتراضية. القيم المشوهة بتتسقط، ولو مفيش ولا
+       مقاس سليم بنرجع للافتراضية تحت (effectiveSizes). */
     const sizes = [];
     (Array.isArray(raw.sizes) ? raw.sizes : []).forEach((s) => {
-      const n2 = Math.round(num(s));
-      if (n2 > 0 && n2 < 100 && sizes.indexOf(n2) === -1) sizes.push(n2);
+      const t = sizeToken(s);
+      if (t !== null && sizes.indexOf(t) === -1) sizes.push(t);
     });
 
-    const colors = [];
+    /* مُعرّفات الألوان: الموجود بيتحفظ زي ما هو بالظبط — من غير slugify ولا
+       إعادة كتابة — عشان ارتباط المتغيرات بالألوان ميتكسرش. التوليد بيحصل
+       بس للون ملوش ID، وبنفس قواعد السيرفر (slugify للاسم). */
+    const colorEntries = [];
     (Array.isArray(raw.colors) ? raw.colors : []).forEach((c) => {
       if (!c) return;
       const name = str(c.name, 30);
       if (!name) return;
-      colors.push({ id: slugify(name) || 'c' + (colors.length + 1), name: name, hex: hex(c.hex) });
+      // تحقق من النوع والطول: الـ ID لازم يكون نص، وبيتنضف ويتقص عند 60 حرف
+      const existingId = typeof c.id === 'string' ? str(c.id, 60) : '';
+      colorEntries.push({ name, hex: hex(c.hex), existingId });
     });
+
+    // مرّة أولى: تسجيل كل الـ IDs الموجودة كما هي، واكتشاف أي تكرار بينها.
+    // الـ ID الموجود عمره ما يتغيّر ولا ياخد لاحقة — التكرار خطأ وبس.
+    const usedColorIds = new Set();
+    for (const entry of colorEntries) {
+      if (!entry.existingId) continue;
+      if (usedColorIds.has(entry.existingId)) {
+        errors.push('Product "' + (title || slug) + '" (' + slug + '): duplicate color ID "' + entry.existingId +
+          '" is used by more than one color. Give each color a unique ID, or remove the ID from one of them so a new one can be generated, then save again.');
+      } else {
+        usedColorIds.add(entry.existingId);
+      }
+    }
+
+    // مرّة تانية: الموجود بيعدّي زي ما هو، والمفقود بيتولّد من الاسم مع
+    // تجنّب أي تعارض مع الموجود أو المولّد قبله (لاحقة -2، -3...)
+    const colors = colorEntries.map((entry, idx) => {
+      if (entry.existingId) return { id: entry.existingId, name: entry.name, hex: entry.hex };
+      const baseId = slugify(entry.name) || 'c' + (idx + 1);
+      let id = baseId;
+      let suffix = 2;
+      while (usedColorIds.has(id)) id = baseId + '-' + suffix++;
+      usedColorIds.add(id);
+      return { id, name: entry.name, hex: entry.hex };
+    });
+
+    // المقاسات الفعلية: مقاسات المنتج، ولو فاضية نستخدم الافتراضية — عشان
+    // المتغيرات متتحذفش بصمت لما المنتج معتمد على المقاسات الافتراضية
+    const effectiveSizes = sizes.length ? sizes : DEFAULT_SIZES.slice();
+    const vres = normalizeVariants(raw.variants, colors, effectiveSizes, { strict: true });
+    for (const e of vres.errors) {
+      errors.push('Product "' + (title || slug) + '" (' + slug + '): ' + e);
+    }
+    const variants = vres.variants;
 
     const images = [];
     (Array.isArray(raw.images) ? raw.images : []).forEach((src) => {
@@ -173,13 +219,14 @@ function normalizeList(list) {
       descriptionEn: str(raw.descriptionEn, 1200),
       price: price,
       offers: offers,
-      sizes: sizes.length ? sizes : (STORE.defaults && STORE.defaults.sizes) || [],
+      sizes: effectiveSizes,
       colors: colors,
+      variants: variants,
       images: images,
       active: raw.active !== false
     });
   }
-  return out;
+  return { list: out, errors };
 }
 
 /* المنتجات اللي بتظهر في اللوحة: المحفوظة، وإلا النسخة المدمجة */
@@ -207,6 +254,11 @@ async function currentStoreSettings() {
 
 /* ───────────── عرض/تصدير الطلبات ───────────── */
 
+/* حالات الطلب الوحيدة في النظام كله — مفيش غير التلاتة دول:
+   pending = لم يتم الاستلام، received = تم الاستلام،
+   returned = مرتجع. */
+const ORDER_STATUSES = ['pending', 'received', 'returned'];
+
 function orderJson(o) {
   return {
     orderId: o.orderId,
@@ -217,7 +269,12 @@ function orderJson(o) {
     address: o.address,
     notes: o.notes || '',
     items: Array.isArray(o.items) ? o.items : [],
-    total: o.total
+    total: o.total,
+    /* الطلبات القديمة معندهاش حقل status مخزّن: بنعرضها pending
+       كقيمة عرض افتراضية بس — المستند المخزّن نفسه مش بيتعدّل
+       ولا بيُعاد كتابته، والحالة الحقيقية بتتكتب بس لما الأدمن
+       يغيّر حالة الطلب ده فعليًا من اللوحة. */
+    status: o.status || 'pending'
   };
 }
 
@@ -292,6 +349,36 @@ module.exports = async function handler(req, res) {
     }
   }
 
+  /* ---------- تغيير حالة طلب ---------- */
+  if (action === 'order-status' && req.method === 'POST') {
+    if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
+    if (!db.dbConfigured()) return sendJson(res, 400, { ok: false, error: 'no-db' });
+    const raw = await readBody(req);
+    const body = parseBody(raw, req);
+    const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
+    const status = typeof body.status === 'string' ? body.status.trim() : '';
+    if (!orderId || ORDER_STATUSES.indexOf(status) === -1) {
+      return sendJson(res, 400, {
+        ok: false, error: 'invalid',
+        message: 'orderId is required and status must be one of: pending, received, returned.'
+      });
+    }
+    try {
+      const d = await db.getDb();
+      if (!d || typeof d.updateOrderStatus !== 'function') {
+        return sendJson(res, 500, { ok: false, error: 'db' });
+      }
+      const r = await d.updateOrderStatus(orderId, status);
+      if (!r || !r.matched) {
+        return sendJson(res, 404, { ok: false, error: 'not-found', message: 'Order not found.' });
+      }
+      return sendJson(res, 200, { ok: true, orderId, status });
+    } catch (e) {
+      console.error('[admin] order-status:', e && e.message);
+      return sendJson(res, 500, { ok: false, error: 'db' });
+    }
+  }
+
   if (action === 'orders.csv') {
     if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
     if (!db.dbConfigured()) return sendJson(res, 400, { ok: false, error: 'no-db' });
@@ -342,18 +429,50 @@ module.exports = async function handler(req, res) {
     }
     const raw = await readBody(req);
     const body = parseBody(raw, req);
-    const list = normalizeList(body.products);
+    const normalized = normalizeList(body.products);
+    if (normalized.errors.length) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'variants',
+        message: 'Validation failed and nothing was saved. ' + normalized.errors.join(' '),
+        details: normalized.errors
+      });
+    }
+    const list = normalized.list;
     if (!list.length) return sendJson(res, 400, { ok: false, error: 'empty' });
 
     const heroWasSent = Array.isArray(body.heroProductSlugs);
+    let heroWriteNeeded = heroWasSent;
     if (heroWasSent && !db.dbConfigured()) {
-      return sendJson(res, 500, { ok: false, error: 'settings-storage' });
+      /* من غير قاعدة بيانات (وضع Blob — زي بيئة Preview) اختيارات البانر
+         بتتقرا من إعدادات ثابتة ومفيش مخزن إعدادات يتكتب فيه تعديلها.
+         اللوحة بتبعت heroProductSlugs مع كل حفظ، فبنرفض الحفظ بس لو
+         الاختيارات اتغيّرت فعلاً عن المخزّنة؛ أما حفظ المنتجات نفسه
+         فبيتكتب على Blob عادي ولازم يعدّي. */
+      const settings = await currentStoreSettings();
+      const availableSlugs = new Set(list.map((p) => p.slug));
+      /* بنقارن الطرفين بعد تنقيح متماثل: الـ slugs المخزّنة ممكن
+         تحمل قيم قديمة (منتج اتمسح، تكرار، مسافات) واللوحة ماتقدرش
+         تعبّر إلا عن منتجات موجودة، فالفرق الشكلي ده مش تغيير
+         فعلي في اختيار البانر وماينفعش يمنع حفظ المنتجات. */
+      const canonicalSlugs = (arr) => [...new Set(
+        (Array.isArray(arr) ? arr : [])
+          .filter((slug) => typeof slug === 'string')
+          .map((slug) => slug.trim())
+          .filter((slug) => availableSlugs.has(slug))
+      )].slice(0, 4);
+      const currentSlugs = canonicalSlugs(settings.heroProductSlugs);
+      const sentSlugs = canonicalSlugs(body.heroProductSlugs);
+      if (JSON.stringify(sentSlugs) !== JSON.stringify(currentSlugs)) {
+        return sendJson(res, 500, { ok: false, error: 'settings-storage' });
+      }
+      heroWriteNeeded = false;
     }
 
     try {
       await pstore.writeProductsRaw(list);
 
-      if (heroWasSent) {
+      if (heroWriteNeeded) {
         const settings = await currentStoreSettings();
         const availableSlugs = new Set(list.map((p) => p.slug));
         const heroProductSlugs = [...new Set(
