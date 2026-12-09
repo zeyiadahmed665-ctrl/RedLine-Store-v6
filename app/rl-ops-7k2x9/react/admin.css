@@ -148,3 +148,120 @@ body:has(.rl-admin) { padding-bottom: 0; background: #f1f1f3; }
 .rl-admin .vtable tr.orphan td { background: #fff2f2; }
 .rl-admin .vsummary { font-size: 12px; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
 .rl-admin .vwarn { font-size: 12px; color: #b01218; font-weight: 700; margin-top: 8px; line-height: 1.7; }
+
+/* =========================================================
+   هيكل الشريط الجانبي والأقسام (لوحة/أوردرات/عملاء/تقارير)
+   بنفس هوية التصميم المرجعي: شريط داكن + لمسة حمرا + كروت.
+   كل الأرقام والرسوم من بيانات الـ API الحقيقية بس.
+   ========================================================= */
+.rl-admin .shell { display: flex; align-items: stretch; min-height: 100vh; }
+.rl-admin .sidebar { width: 232px; flex: 0 0 232px; background: #14161f; color: #e8e8ee; display: flex; flex-direction: column; gap: 6px; padding: 18px 12px; position: sticky; top: 0; height: 100vh; }
+.rl-admin .side-brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 16px; border-bottom: 1px solid rgba(255,255,255,.08); margin-bottom: 12px; }
+.rl-admin .side-mark { width: 40px; height: 40px; border-radius: 11px; background: var(--red); color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 20px; flex: 0 0 auto; }
+.rl-admin .side-name { font-weight: 900; font-size: 16px; line-height: 1.15; letter-spacing: .3px; }
+.rl-admin .side-name b { color: var(--red); font-weight: 900; }
+.rl-admin .side-name small { display: block; font-size: 10.5px; font-weight: 700; color: #9a9aad; letter-spacing: .4px; }
+.rl-admin .side-nav { display: flex; flex-direction: column; gap: 4px; }
+.rl-admin .side-item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: #c6c6d4; font-family: inherit; font-size: 13.5px; font-weight: 800; padding: 10px 12px; border-radius: 11px; cursor: pointer; text-align: right; transition: .15s; }
+.rl-admin .side-item svg { width: 19px; height: 19px; flex: 0 0 auto; }
+.rl-admin .side-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+.rl-admin .side-item.on { background: var(--red); color: #fff; box-shadow: 0 8px 18px rgba(215,25,32,.35); }
+.rl-admin .side-badge { margin-inline-start: auto; background: #fff; color: var(--red); font-size: 11px; font-weight: 900; min-width: 21px; height: 21px; border-radius: 999px; display: grid; place-items: center; padding: 0 6px; }
+.rl-admin .side-item:not(.on) .side-badge { background: var(--red); color: #fff; }
+.rl-admin .side-foot { margin-top: auto; border-top: 1px solid rgba(255,255,255,.08); padding-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.rl-admin .side-link { display: block; width: 100%; border: 0; background: transparent; color: #9a9aad; font-family: inherit; font-size: 12.5px; font-weight: 700; padding: 8px 12px; border-radius: 9px; cursor: pointer; text-align: right; text-decoration: none; }
+.rl-admin .side-link:hover { background: rgba(255,255,255,.06); color: #fff; }
+.rl-admin .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rl-admin .main-head { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 12px 20px; }
+.rl-admin .main-head h1 { font-size: 19px; margin: 0; font-weight: 900; }
+.rl-admin .main-head .tag { font-size: 11px; font-weight: 700; color: var(--ink2); background: var(--soft); border: 1px solid var(--line); padding: 2px 8px; border-radius: 999px; }
+.rl-admin .main-head .tag.warn { color: var(--red); border-color: #f3c9cb; background: #fff5f5; }
+.rl-admin .main-head .sp { flex: 1; }
+.rl-admin .content { padding: 18px 20px 26px; width: 100%; max-width: 1240px; margin: 0 auto; }
+@media (max-width: 860px) {
+  .rl-admin .shell { flex-direction: column; }
+  .rl-admin .sidebar { width: 100%; flex: none; height: auto; position: static; padding: 12px; }
+  .rl-admin .side-nav { flex-direction: row; flex-wrap: wrap; }
+  .rl-admin .side-item { width: auto; }
+  .rl-admin .side-foot { flex-direction: row; }
+  .rl-admin .content { padding: 14px 12px 22px; }
+}
+
+/* كروت مؤشرات الداشبورد */
+.rl-admin .stats.dash { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.rl-admin .stat2 { padding: 14px 16px; }
+.rl-admin .stat2-top { display: flex; gap: 12px; align-items: flex-start; }
+.rl-admin .stat2-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: 0 0 auto; }
+.rl-admin .stat2-ic svg { width: 22px; height: 22px; }
+.rl-admin .stat2-ic.violet { background: #f0ebff; color: #7048e8; }
+.rl-admin .stat2-ic.green { background: #e6fcf0; color: #1f9d55; }
+.rl-admin .stat2-ic.red { background: #fff0f0; color: var(--red); }
+.rl-admin .stat2-ic.blue { background: #e8f3ff; color: #1971c2; }
+.rl-admin .stat2-main { min-width: 0; }
+.rl-admin .stat2-label { font-size: 12px; color: var(--muted); font-weight: 700; }
+.rl-admin .stat2-num { font-size: 23px; font-weight: 900; line-height: 1.25; }
+.rl-admin .stat2-sub { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.rl-admin .spark { display: flex; align-items: flex-end; gap: 3px; height: 26px; margin-top: 10px; }
+.rl-admin .spark span { flex: 1; background: linear-gradient(180deg, rgba(215,25,32,.45), rgba(215,25,32,.12)); border-radius: 3px 3px 0 0; min-height: 12%; }
+
+/* لوحات الداشبورد (رسم/قوائم) */
+.rl-admin .dash-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
+@media (min-width: 900px) { .rl-admin .dash-grid { grid-template-columns: 2fr 1fr; } }
+.rl-admin .panel { padding: 16px; margin-bottom: 14px; }
+.rl-admin .dash-grid .panel { margin-bottom: 0; }
+.rl-admin .panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.rl-admin .panel-head h2 { font-size: 15.5px; margin: 0; font-weight: 900; flex: 1; }
+.rl-admin .panel-head .count { font-size: 12px; color: var(--muted); font-weight: 700; }
+.rl-admin .otable.plain { border: 0; border-radius: 0; }
+.rl-admin .otable.plain th { background: transparent; }
+
+/* رسم الأعمدة */
+.rl-admin .bars { display: flex; align-items: stretch; gap: 8px; height: 190px; padding-top: 4px; }
+.rl-admin .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.rl-admin .bar-val { font-size: 11px; font-weight: 800; color: var(--ink2); height: 18px; white-space: nowrap; }
+.rl-admin .bar-track { flex: 1; width: 100%; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line); }
+.rl-admin .bar-fill { width: 62%; margin: 0 auto; background: linear-gradient(180deg, #f0444c, var(--red)); border-radius: 7px 7px 0 0; min-height: 0; transition: height .3s; }
+.rl-admin .bar-day { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 6px; }
+
+/* أكثر المنتجات مبيعًا */
+.rl-admin .toplist { display: flex; flex-direction: column; gap: 6px; }
+.rl-admin .toprow { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 11px; }
+.rl-admin .toprow:hover { background: var(--soft); }
+.rl-admin .toprank { width: 24px; height: 24px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); font-size: 12px; font-weight: 900; display: grid; place-items: center; flex: 0 0 auto; }
+.rl-admin .toprow img { width: 38px; height: 46px; object-fit: cover; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); flex: 0 0 auto; }
+.rl-admin .topinfo { min-width: 0; }
+.rl-admin .topname { font-size: 13px; font-weight: 800; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-admin .topmeta { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+
+/* شارات حالة الطلب */
+.rl-admin .stchip { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.rl-admin .stchip.st-new { color: #1864ab; background: #e8f3ff; border-color: #bfdcff; }
+.rl-admin .stchip.st-accepted { color: #12643a; background: #eefaf2; border-color: #c9ecd5; }
+.rl-admin .stchip.st-preparing { color: #8a5a00; background: #fff8e6; border-color: #f2d99b; }
+.rl-admin .stchip.st-shipped { color: #5f3dc4; background: #f1edff; border-color: #d9d0ff; }
+.rl-admin .stchip.st-delivered { color: #087f5b; background: #e6fcf5; border-color: #b2e8d5; }
+.rl-admin .stchip.st-cancelled { color: #b01218; background: #fff2f2; border-color: #ffd4d6; }
+.rl-admin .stchip.st-none { color: #8a8a91; background: #f4f4f5; border-color: #e2e2e6; }
+
+/* فلاتر الطلبات وتفاصيلها */
+.rl-admin .ofilters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 12px; margin-bottom: 12px; }
+.rl-admin .ofilters .osearch { flex: 1 1 220px; border: 1.5px solid var(--line); border-radius: 11px; padding: 9px 12px; font-family: inherit; font-size: 13.5px; background: #fff; color: var(--ink); }
+.rl-admin .ofilters select { border: 1.5px solid var(--line); border-radius: 11px; padding: 9px 10px; font-family: inherit; font-size: 13px; background: #fff; color: var(--ink); }
+.rl-admin .ofilters .odate { font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.rl-admin .ofilters .odate input { border: 1.5px solid var(--line); border-radius: 9px; padding: 7px 8px; font-family: inherit; font-size: 12.5px; background: #fff; color: var(--ink); }
+.rl-admin .schips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; }
+.rl-admin .schip { border: 1px solid var(--line); background: #fff; color: var(--ink2); font-family: inherit; font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px; cursor: pointer; transition: .15s; }
+.rl-admin .schip:hover { border-color: #c9c9cf; }
+.rl-admin .schip.on { background: #14161f; border-color: #14161f; color: #fff; }
+.rl-admin .schip-n { opacity: .65; font-size: 11px; }
+.rl-admin tr.orow { cursor: default; }
+.rl-admin tr.odetails > td { background: #fcfcfd; }
+.rl-admin .odgrid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 760px) { .rl-admin .odgrid { grid-template-columns: 1fr 1.4fr; } }
+.rl-admin .odgrid h3, .rl-admin .odh { font-size: 13px; font-weight: 900; margin: 0 0 8px; }
+.rl-admin .odgrid p { margin: 0 0 5px; font-size: 12.5px; }
+.rl-admin .odtotal { margin-top: 8px; font-size: 13px; }
+
+/* أشرطة التقارير */
+.rl-admin .rbar { height: 10px; background: var(--soft); border-radius: 999px; overflow: hidden; }
+.rl-admin .rbar span { display: block; height: 100%; background: linear-gradient(90deg, #f0444c, var(--red)); border-radius: 999px; }
