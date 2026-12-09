@@ -60,6 +60,16 @@ function strictCount(value) {
   return { ok: true, value: n === 0 ? 0 : n };
 }
 
+/* فحص صارم لمقاس المتغير في مسار الحفظ: لازم يكون عدداً صحيحاً موجباً
+   بالقيمة، من غير تقريب أو استخراج أرقام من نص مشوه. */
+function strictSize(value) {
+  if (typeof value !== 'number' && typeof value !== 'string') return { ok: false };
+  if (typeof value === 'string' && value.trim() === '') return { ok: false };
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) return { ok: false };
+  return { ok: true, value: n };
+}
+
 function normalizeVariants(rawVariants, colors, sizes, options) {
   const strict = !!(options && options.strict);
   const colorIds = new Set(
@@ -80,16 +90,23 @@ function normalizeVariants(rawVariants, colors, sizes, options) {
     }
 
     const colorId = str(raw.colorId, 60);
-    const size = Math.round(num(raw.size));
+    const checkedSize = strict ? strictSize(raw.size) : null;
+    const size = strict
+      ? (checkedSize.ok ? checkedSize.value : 0)
+      : Math.round(num(raw.size));
     const sku = str(raw.sku, 80);
     const label = 'Variant #' + (i + 1) +
-      ' (colorId "' + (colorId || '?') + '", size ' + (size || '?') + (sku ? ', SKU "' + sku + '"' : '') + ')';
+      ' (colorId "' + (colorId || '?') + '", size ' + (size || str(raw.size, 20) || '?') + (sku ? ', SKU "' + sku + '"' : '') + ')';
 
     if (!colorId || !colorIds.has(colorId)) {
       if (strict) {
         errors.push(label + ' references a color that no longer exists on this product. ' +
           'Restore that color, reassign the variant to an existing color, or delete the variant before saving.');
       }
+      return;
+    }
+    if (strict && !checkedSize.ok) {
+      errors.push(label + ' has an invalid size. Size must be a positive whole number.');
       return;
     }
     if (!(size > 0) || !sizeSet.has(size)) {
