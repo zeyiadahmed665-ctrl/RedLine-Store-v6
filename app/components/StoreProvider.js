@@ -30,9 +30,9 @@ export default function StoreProvider({ data, children }) {
   const priceFor = useCallback((slug, qty) => {
     const p = productBySlug(slug);
     if (!p) return 0;
+    // نفس قاعدة السيرفر: عرض بنفس الكمية بالظبط، وإلا 0 (مفيش رجوع لسعر القطعة)
     const hit = p.offers.find((o) => Number(o.qty) === Number(qty));
-    if (hit) return Number(hit.price);
-    return Number(p.offers[0] && p.offers[0].price) || 0;
+    return hit && Number(hit.price) > 0 ? Number(hit.price) : 0;
   }, [productBySlug]);
 
   /* ---------- الصفحة الحالية ---------- */
