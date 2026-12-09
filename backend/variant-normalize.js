@@ -55,7 +55,7 @@ function strictCount(value) {
   if (value === null || value === undefined) return { ok: true, value: null };
   if (typeof value === 'string' && value.trim() === '') return { ok: true, value: null };
   if (typeof value !== 'number' && typeof value !== 'string') return { ok: false };
-  if (typeof value === 'string' && !/^\\d+$/.test(value.trim())) return { ok: false };
+  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) return { ok: false };
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) return { ok: false };
   return { ok: true, value: n === 0 ? 0 : n };
@@ -65,7 +65,7 @@ function strictCount(value) {
    بالقيمة، من غير تقريب أو استخراج أرقام من نص مشوه. */
 function strictSize(value) {
   if (typeof value !== 'number' && typeof value !== 'string') return { ok: false };
-  if (typeof value === 'string' && !/^\\d+$/.test(value.trim())) return { ok: false };
+  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) return { ok: false };
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) return { ok: false };
   return { ok: true, value: n };
