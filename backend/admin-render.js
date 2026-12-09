@@ -741,7 +741,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
           if (res.error === 'variants') {
             var se = $('saveError');
             var lines = (res.details && res.details.length) ? res.details : [res.message || 'invalid variants'];
-            se.textContent = 'أخطاء في المتغيرات — مفيش حاجة اتحفظت:\n' + lines.join('\n');
+            se.textContent = 'أخطاء في المتغيرات — مفيش حاجة اتحفظت:\\n' + lines.join('\\n');
             se.style.display = 'block';
             se.scrollIntoView({ block: 'center' });
             toast('صلّح أخطاء المتغيرات الأول');
