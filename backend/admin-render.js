@@ -316,25 +316,38 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     return colors || [];
   }
 
-  /* Stock entry rules: empty = not counted yet. A valid number = counted now,
-     unless it is the unchanged value of an already-counted variant, which
-     keeps its original count timestamp. */
-  function applyStockEdit(orig, rawValue, nowIso){
+  /* Raw count input (stock / low-stock threshold): the exact typed value is
+     passed through untouched (whitespace-trimmed only) so the server's strict
+     validator sees what the admin actually typed. Empty input means "not
+     counted yet" -> null. No flooring, clamping, replacing, or numeric
+     conversion happens here: 5.5 must reach the server as "5.5" and be
+     rejected there, never silently turned into 5 in the browser. */
+  function rawCountValue(rawValue){
     var raw = String(rawValue == null ? '' : rawValue).trim();
-    if (raw === '') return { stock: null, needsStockCount: true, stockCountedAt: null };
+    return raw === '' ? null : raw;
+  }
+
+  /* Stock entry rules: empty = not counted yet. A valid non-negative whole
+     number = counted now, unless it is the unchanged value of an
+     already-counted variant, which keeps its original count timestamp.
+     Anything else (decimal, negative, non-numeric) is passed through
+     unchanged with the variant's original metadata - the strict server
+     validator rejects the whole save, so the client never "repairs" it. */
+  function applyStockEdit(orig, rawValue, nowIso){
+    var raw = rawCountValue(rawValue);
+    if (raw === null) return { stock: null, needsStockCount: true, stockCountedAt: null };
     var n = Number(raw);
-    if (!isFinite(n) || n < 0) {
-      return {
-        stock: orig && orig.stock != null ? orig.stock : null,
-        needsStockCount: orig ? orig.needsStockCount !== false : true,
-        stockCountedAt: orig && orig.stockCountedAt ? orig.stockCountedAt : null
-      };
+    if (Number.isInteger(n) && n >= 0) {
+      if (orig && orig.stock === n && orig.needsStockCount === false && orig.stockCountedAt) {
+        return { stock: n, needsStockCount: false, stockCountedAt: orig.stockCountedAt };
+      }
+      return { stock: n, needsStockCount: false, stockCountedAt: nowIso };
     }
-    var v = Math.floor(n);
-    if (orig && orig.stock === v && orig.needsStockCount === false && orig.stockCountedAt) {
-      return { stock: v, needsStockCount: false, stockCountedAt: orig.stockCountedAt };
-    }
-    return { stock: v, needsStockCount: false, stockCountedAt: nowIso };
+    return {
+      stock: raw,
+      needsStockCount: orig ? orig.needsStockCount !== false : true,
+      stockCountedAt: orig && orig.stockCountedAt ? orig.stockCountedAt : null
+    };
   }
 
   /* Adds only the missing color x size combinations. Existing variants are
@@ -559,7 +572,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
         colorId: orig.colorId, size: orig.size,
         sku: inp.value.trim(),
         stock: st.stock,
-        lowStockThreshold: lowRaw === '' ? null : Math.max(0, Math.floor(Number(lowRaw)) || 0),
+        lowStockThreshold: rawCountValue(lowRaw),
         active: actInp ? !!actInp.checked : true,
         needsStockCount: st.needsStockCount,
         stockCountedAt: st.stockCountedAt
