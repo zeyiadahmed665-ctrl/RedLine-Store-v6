@@ -130,7 +130,7 @@ export default function AdminApp() {
   }
 
   return (
-    <div className="rl-admin">
+    <div className="rl-admin" dir="rtl">
       {phase === 'loading' ? (
         <div className="login"><div className="box"><p>بيحمل...</p></div></div>
       ) : phase === 'login' ? (

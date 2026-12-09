@@ -56,11 +56,11 @@ export default function Dashboard({
           <div className="banner"><b>وضع التجربة:</b> التخزين السحابي مش متظبط، فالتعديلات بتتحفظ على السيرفر المحلي بس. على Vercel لازم تضيف <b>MONGODB_URI</b> أو <b>BLOB_READ_WRITE_TOKEN</b>.</div>
         ) : null}
 
-        <StatsCards products={products} ordersDb={ordersDb} orders={orders} />
-
         <HeroSelector products={products} heroProductSlugs={heroProductSlugs} onToggle={onToggleHero} />
 
         <Products products={products} onAdd={onAdd} onEdit={onEdit} onDelete={onDelete} />
+
+        <StatsCards products={products} ordersDb={ordersDb} orders={orders} />
 
         {saveError ? (
           <div className="banner err" ref={errRef} style={{ marginTop: 14 }}>
