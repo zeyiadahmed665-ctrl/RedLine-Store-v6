@@ -397,14 +397,32 @@ module.exports = async function handler(req, res) {
     if (!list.length) return sendJson(res, 400, { ok: false, error: 'empty' });
 
     const heroWasSent = Array.isArray(body.heroProductSlugs);
+    let heroWriteNeeded = heroWasSent;
     if (heroWasSent && !db.dbConfigured()) {
-      return sendJson(res, 500, { ok: false, error: 'settings-storage' });
+      /* من غير قاعدة بيانات (وضع Blob — زي بيئة Preview) اختيارات البانر
+         بتتقرا من إعدادات ثابتة ومفيش مخزن إعدادات يتكتب فيه تعديلها.
+         اللوحة بتبعت heroProductSlugs مع كل حفظ، فبنرفض الحفظ بس لو
+         الاختيارات اتغيّرت فعلاً عن المخزّنة؛ أما حفظ المنتجات نفسه
+         فبيتكتب على Blob عادي ولازم يعدّي. */
+      const settings = await currentStoreSettings();
+      const currentSlugs = Array.isArray(settings.heroProductSlugs) ? settings.heroProductSlugs : [];
+      const availableSlugs = new Set(list.map((p) => p.slug));
+      const sentSlugs = [...new Set(
+        body.heroProductSlugs
+          .filter((slug) => typeof slug === 'string')
+          .map((slug) => slug.trim())
+          .filter((slug) => availableSlugs.has(slug))
+      )].slice(0, 4);
+      if (JSON.stringify(sentSlugs) !== JSON.stringify(currentSlugs)) {
+        return sendJson(res, 500, { ok: false, error: 'settings-storage' });
+      }
+      heroWriteNeeded = false;
     }
 
     try {
       await pstore.writeProductsRaw(list);
 
-      if (heroWasSent) {
+      if (heroWriteNeeded) {
         const settings = await currentStoreSettings();
         const availableSlugs = new Set(list.map((p) => p.slug));
         const heroProductSlugs = [...new Set(
