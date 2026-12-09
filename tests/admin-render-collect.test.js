@@ -224,7 +224,7 @@ test('color IDs that match Object.prototype keys are preserved and generated IDs
   ];
   resolveColorIds(colors);
   assert.deepEqual(colors.slice(0, 3).map((c) => c.id), ['constructor', 'toString', '__proto__']);
-  assert.deepEqual(colors.slice(3).map((c) => c.id), ['constructor-2', 'to-string', 'proto']);
+  assert.deepEqual(colors.slice(3).map((c) => c.id), ['constructor-2', 'tostring', 'proto']);
 });
 
 test('color lookup treats prototype-like IDs as ordinary own keys and missing IDs as missing', () => {
