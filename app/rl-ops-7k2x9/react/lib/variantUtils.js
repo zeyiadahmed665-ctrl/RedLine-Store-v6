@@ -26,7 +26,30 @@ export function slugOf(s) {
   return out.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 }
 
-/* parseSizes: نفس منطق اللوحة القديمة — أرقام مفصولة بفواصل أو مدى زي 32-44 */
+/* sizeToken: نفس قاعدة الخادم الموحدة (backend/variant-normalize.js):
+   الرقم الصحيح 1..99 بيبقى رقم، والنص الرقمي الصحيح بيتحول لرقم،
+   والمقاس الحرفي القياسي (XS..6XL) بيبقى uppercase — أي حاجة غير
+   كده بترجع null. المقاسات الحرفية المخزّنة على منتجات موجودة
+   (M/L/XL/2XL/3XL) لازم تعدّي زي ما هي بدل ما تسقط بصمت. */
+export const LETTER_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'];
+export function sizeToken(value) {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value >= 1 && value <= 99 ? value : null;
+  }
+  if (typeof value === 'string') {
+    const t = value.trim();
+    if (/^\d+$/.test(t)) {
+      const n = Number(t);
+      return n >= 1 && n <= 99 ? n : null;
+    }
+    const u = t.toUpperCase();
+    return LETTER_SIZES.indexOf(u) !== -1 ? u : null;
+  }
+  return null;
+}
+
+/* parseSizes: نفس منطق اللوحة القديمة — أرقام مفصولة بفواصل أو مدى زي 32-44،
+   وكمان مقاسات حرفية قياسية زي M,L,XL,2XL */
 export function parseSizes(v) {
   const out = [];
   String(v || '').split(/[,\u060C;\n\r|]+/).forEach((tok) => {
@@ -41,16 +64,19 @@ export function parseSizes(v) {
       for (let n = a; n <= b && out.length < 40; n += st) out.push(n);
       return;
     }
+    const letter = sizeToken(tok);
+    if (typeof letter === 'string') { out.push(letter); return; }
     const one = tok.match(/(\d{2})/);
     if (one) out.push(+one[1]);
   });
-  return out.filter((n, i, a) => n > 0 && n < 100 && a.indexOf(n) === i);
+  return out.filter((t, i, a) => a.indexOf(t) === i && (typeof t === 'string' || (t > 0 && t < 100)));
 }
 
 /* ---------- متغيرات المنتج (لون × مقاس) ---------- */
 
 export function variantKey(colorId, size) {
-  return String(colorId || '') + ':' + Number(size);
+  const t = sizeToken(size);
+  return String(colorId || '') + ':' + (t === null ? String(size) : t);
 }
 
 /* Stored data can contain damaged variant entries (null, or any
@@ -150,7 +176,8 @@ export function generateMissingVariants(work) {
     (work.sizes || []).forEach((sz) => {
       const key = variantKey(c.id, sz);
       if (!have[key]) {
-        work.variants.push({ colorId: c.id, size: Number(sz), sku: '', stock: null, lowStockThreshold: null, active: true, needsStockCount: true, stockCountedAt: null });
+        const t = sizeToken(sz);
+        work.variants.push({ colorId: c.id, size: t === null ? sz : t, sku: '', stock: null, lowStockThreshold: null, active: true, needsStockCount: true, stockCountedAt: null });
         have[key] = 1;
         added++;
       }

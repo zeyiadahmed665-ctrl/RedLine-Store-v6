@@ -61,14 +61,37 @@ function strictCount(value) {
   return { ok: true, value: n === 0 ? 0 : n };
 }
 
-/* فحص صارم لمقاس المتغير في مسار الحفظ: لازم يكون عدداً صحيحاً موجباً
-   بالقيمة، من غير تقريب أو استخراج أرقام من نص مشوه. */
+/* المقاس في النظام ده ممكن يكون رقماً (مقاسات البنطلونات 32..44) أو
+   مقاساً حرفياً قياسياً (XS..6XL): منتجات موجودة مخزّنة بمقاسات
+   حرفية (M/L/XL/2XL/3XL)، والحفظ لازم يحافظ عليها وعلى متغيراتها
+   بدل ما يرفضها أو يستبدلها بالمقاسات الافتراضية. التوحيد:
+   الرقم الصحيح 1..99 بيبقى رقم، والنص الرقمي الصحيح بيتحول لرقم،
+   والمقاس الحرفي بيبقى uppercase. أي حاجة غير كده (عشري، نص مشوه
+   زي 32abc، قيمة فاضية، boolean، كائن) بترجع null — مفيش تقريب
+   ولا استخراج أرقام من نص مشوه. */
+const LETTER_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'];
+function sizeToken(value) {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value >= 1 && value <= 99 ? value : null;
+  }
+  if (typeof value === 'string') {
+    const t = value.trim();
+    if (/^\d+$/.test(t)) {
+      const n = Number(t);
+      return n >= 1 && n <= 99 ? n : null;
+    }
+    const u = t.toUpperCase();
+    return LETTER_SIZES.indexOf(u) !== -1 ? u : null;
+  }
+  return null;
+}
+
+/* فحص صارم لمقاس المتغير في مسار الحفظ: لازم يكون مقاساً سليماً
+   بقاعدة sizeToken — رقم صحيح موجب أو مقاس حرفي قياسي — من غير
+   تقريب أو استخراج أرقام من نص مشوه. */
 function strictSize(value) {
-  if (typeof value !== 'number' && typeof value !== 'string') return { ok: false };
-  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) return { ok: false };
-  const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) return { ok: false };
-  return { ok: true, value: n };
+  const t = sizeToken(value);
+  return t === null ? { ok: false } : { ok: true, value: t };
 }
 
 function normalizeVariants(rawVariants, colors, sizes, options) {
@@ -77,7 +100,7 @@ function normalizeVariants(rawVariants, colors, sizes, options) {
     (Array.isArray(colors) ? colors : []).map((c) => c && String(c.id || '')).filter(Boolean)
   );
   const sizeSet = new Set(
-    (Array.isArray(sizes) ? sizes : []).map((s) => Math.round(num(s))).filter((n) => n > 0)
+    (Array.isArray(sizes) ? sizes : []).map((s) => sizeToken(s)).filter((t) => t !== null)
   );
 
   const out = [];
@@ -93,7 +116,7 @@ function normalizeVariants(rawVariants, colors, sizes, options) {
     const colorId = str(raw.colorId, 60);
     const checkedSize = strict ? strictSize(raw.size) : null;
     const size = strict
-      ? (checkedSize.ok ? checkedSize.value : 0)
+      ? (checkedSize.ok ? checkedSize.value : null)
       : Math.round(num(raw.size));
     const sku = str(raw.sku, 80);
     const label = 'Variant #' + (i + 1) +
@@ -107,10 +130,11 @@ function normalizeVariants(rawVariants, colors, sizes, options) {
       return;
     }
     if (strict && !checkedSize.ok) {
-      errors.push(label + ' has an invalid size. Size must be a positive whole number.');
+      errors.push(label + ' has an invalid size. Size must be a positive whole number or a standard letter size (XS, S, M, L, XL, 2XL, 3XL, 4XL, 5XL, 6XL).');
       return;
     }
-    if (!(size > 0) || !sizeSet.has(size)) {
+    const sizeKnown = strict ? sizeSet.has(size) : (size > 0 && sizeSet.has(size));
+    if (!sizeKnown) {
       if (strict) {
         errors.push(label + ' references a size that no longer exists on this product. ' +
           'Restore that size, reassign the variant to an existing size, or delete the variant before saving.');
@@ -174,4 +198,4 @@ function normalizeVariants(rawVariants, colors, sizes, options) {
   return { variants: out, errors };
 }
 
-module.exports = { normalizeVariants };
+module.exports = { normalizeVariants, sizeToken, LETTER_SIZES };

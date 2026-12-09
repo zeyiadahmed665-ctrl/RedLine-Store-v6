@@ -12,7 +12,7 @@ const auth = require('./admin-auth');
 const pstore = require('./products-store');
 const { STORE, slugify, normalizeFallback, parseSizes, loadStore } = require('./store');
 const db = require('./db');
-const { normalizeVariants } = require('./variant-normalize');
+const { normalizeVariants, sizeToken } = require('./variant-normalize');
 
 /* القيم الافتراضية للمتجر: بتتملّي بيها حقول المنتج الناقصة في اللوحة،
    عشان الحفظ ميمسحش السعر ولا المقاسات ولا الألوان */
@@ -143,10 +143,15 @@ function normalizeList(list) {
     if (Array.isArray(raw.offers)) raw.offers.forEach((o) => o && pushOffer(o.qty, o.price));
     offers.sort((a, b) => a.qty - b.qty);
 
+    /* المقاسات بتتوحّد بقاعدة sizeToken الموحدة: الرقم الصحيح
+       1..99 أو المقاس الحرفي القياسي (M/L/XL...) — عشان المقاسات
+       الحرفية المخزّنة على منتجات موجودة متسقطش بصمت وتتبدل
+       بالمقاسات الافتراضية. القيم المشوهة بتتسقط، ولو مفيش ولا
+       مقاس سليم بنرجع للافتراضية تحت (effectiveSizes). */
     const sizes = [];
     (Array.isArray(raw.sizes) ? raw.sizes : []).forEach((s) => {
-      const n2 = Math.round(num(s));
-      if (n2 > 0 && n2 < 100 && sizes.indexOf(n2) === -1) sizes.push(n2);
+      const t = sizeToken(s);
+      if (t !== null && sizes.indexOf(t) === -1) sizes.push(t);
     });
 
     /* مُعرّفات الألوان: الموجود بيتحفظ زي ما هو بالظبط — من غير slugify ولا

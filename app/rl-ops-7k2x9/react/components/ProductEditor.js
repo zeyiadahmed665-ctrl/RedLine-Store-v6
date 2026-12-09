@@ -254,7 +254,7 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
             <div className="f">
               <label>المقاسات</label>
               <input type="text" value={sizesText} onChange={(e) => setSizesText(e.target.value)} />
-              <div className="hint">اكتب 32,34,36 أو مدى زي 32-44</div>
+              <div className="hint">اكتب 32,34,36 أو مدى زي 32-44 أو مقاسات حرفية زي M,L,XL,2XL</div>
             </div>
           </div>
 

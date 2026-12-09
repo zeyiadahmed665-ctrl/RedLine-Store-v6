@@ -266,17 +266,27 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     return out.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
   }
   function parseSizes(v){
+    var LETTER = ['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'];
     var out=[];
     String(v||'').split(/[,\\u060C;\\n\\r|]+/).forEach(function(tok){
       tok = tok.trim(); if(!tok) return;
       var r = tok.match(/(\\d{2})\\s*(?:-|–|—|to|ل)\\s*(\\d{2})/);
       if (r){ var a=+r[1], b=+r[2]; if(a>b){var t=a;a=b;b=t;} var st=(a%2===0&&b%2===0)?2:1; for(var n=a;n<=b&&out.length<40;n+=st) out.push(n); return; }
+      var u = tok.toUpperCase();
+      if (LETTER.indexOf(u) !== -1){ out.push(u); return; }
       var one = tok.match(/(\\d{2})/); if(one) out.push(+one[1]);
     });
-    return out.filter(function(n,i,a){ return n>0 && n<100 && a.indexOf(n)===i; });
+    return out.filter(function(t,i,a){ return a.indexOf(t)===i && (typeof t === 'string' || (t>0 && t<100)); });
   }
   /* ---------- product variants (color x size) ---------- */
-  function variantKey(colorId, size){ return String(colorId || '') + ':' + Number(size); }
+  function variantKey(colorId, size){
+    var t = size;
+    if (typeof size === 'string'){
+      var s = size.trim();
+      t = /^\\d+$/.test(s) ? Number(s) : s.toUpperCase();
+    }
+    return String(colorId || '') + ':' + t;
+  }
 
   /* Stored data can contain damaged variant entries (null, or any
      non-object value) if it was written by older code or edited by
@@ -377,7 +387,9 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       (work.sizes || []).forEach(function(sz){
         var key = variantKey(c.id, sz);
         if (!have[key]) {
-          work.variants.push({ colorId: c.id, size: Number(sz), sku: '', stock: null, lowStockThreshold: null, active: true, needsStockCount: true, stockCountedAt: null });
+          var tsz = sz;
+          if (typeof sz === 'string'){ var ss = sz.trim(); tsz = /^\\d+$/.test(ss) ? Number(ss) : ss.toUpperCase(); }
+          work.variants.push({ colorId: c.id, size: tsz, sku: '', stock: null, lowStockThreshold: null, active: true, needsStockCount: true, stockCountedAt: null });
           have[key] = 1;
           added++;
         }
@@ -547,7 +559,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       '</div>' +
       '<div class="row2">' +
         '<div class="f"><label>سعر 3 قطع</label><input type="number" id="fPrice3" min="0" step="1" value="' + esc(price3) + '"></div>' +
-        '<div class="f"><label>المقاسات</label><input type="text" id="fSizes" value="' + esc((p.sizes||[]).join(',')) + '"><div class="hint">اكتب 32,34,36 أو مدى زي 32-44</div></div>' +
+        '<div class="f"><label>المقاسات</label><input type="text" id="fSizes" value="' + esc((p.sizes||[]).join(',')) + '"><div class="hint">اكتب 32,34,36 أو مدى زي 32-44 أو مقاسات حرفية زي M,L,XL,2XL</div></div>' +
       '</div>' +
       '<div class="f"><label>الألوان</label><div class="colors" id="colors">' + (colors || '<span style="font-size:12px;color:#71717a">مفيش ألوان</span>') + '</div>' +
         '<button class="btn btn-ghost btn-sm" type="button" id="addColor" style="margin-top:8px">＋ أضف لون</button></div>' +
