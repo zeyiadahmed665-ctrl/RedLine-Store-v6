@@ -303,7 +303,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
      the first keeps the slug, later ones get -2, -3... Existing IDs are
      registered as used but are never themselves suffixed or changed. */
   function resolveColorIds(colors){
-    var used = {};
+    var used = Object.create(null);
     (colors || []).forEach(function(c, idx){
       var existing = c.id == null ? '' : String(c.id);
       if (existing.trim()) { c.id = existing; used[c.id] = 1; return; }
@@ -322,6 +322,12 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
      counted yet" -> null. No flooring, clamping, replacing, or numeric
      conversion happens here: 5.5 must reach the server as "5.5" and be
      rejected there, never silently turned into 5 in the browser. */
+  function colorMapById(colors){
+    var byId = Object.create(null);
+    (colors || []).forEach(function(c){ if (c && c.id) byId[c.id] = c; });
+    return byId;
+  }
+
   function rawCountValue(rawValue){
     var raw = String(rawValue == null ? '' : rawValue).trim();
     return raw === '' ? null : raw;
@@ -469,8 +475,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
         '<button class="btn btn-ghost btn-sm" type="button" data-crm="' + k + '">✕</button></div>';
     }).join('');
 
-    var colorById = {};
-    (p.colors || []).forEach(function(c){ if (c.id) colorById[c.id] = c; });
+    var colorById = colorMapById(p.colors || []);
     var vRows = (p.variants || []).map(function(v, k){
       var c = colorById[v.colorId];
       var uncounted = v.needsStockCount !== false || v.stock == null;
