@@ -338,7 +338,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     if (raw === null) return { stock: null, needsStockCount: true, stockCountedAt: null };
     var n = Number(raw);
     if (Number.isInteger(n) && n >= 0) {
-      if (orig && orig.stock === n && orig.needsStockCount === false && orig.stockCountedAt) {
+      if (orig && Number(orig.stock) === n && orig.needsStockCount === false && orig.stockCountedAt) {
         return { stock: n, needsStockCount: false, stockCountedAt: orig.stockCountedAt };
       }
       return { stock: n, needsStockCount: false, stockCountedAt: nowIso };
