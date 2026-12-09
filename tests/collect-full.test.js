@@ -15,8 +15,9 @@
       مدخلات الألوان data-cname/data-cid + data-chex، وصفوف
       المتغيرات data-vsku/data-vstock/data-vlow/data-vactive.
    2) بتثبت إن collect() بتحافظ على القيم غير السليمة كنصوص
-      خام زي ما اتكتبت ("5.5"، "2.5"، "-2"، "many") من غير أي
-      تحويل أو تقريب.
+      خام زي ما وصلت لها ("5.5"، "2.5"، "-2" قيم يقدر المستخدم
+      يكتبها فعلاً، و"many" قيمة محقونة عمداً — شوف ملحوظة
+      الدقة تحت) من غير أي تحويل أو تقريب.
    3) بتبعت الناتج لـ handler الحفظ الحقيقي في backend/admin.js
       (نفس الـ handler اللي pages/api/admin.js بيصدّره)، بجلسة
       دخول شرعية من admin-auth نفسه وكلمة سر اختبار، والتخزين
@@ -25,6 +26,20 @@
       وإن الكتالوج المحفوظ ميتغيّرش.
    4) اختبار تحكم: نفس اللوحة بقيم سليمة بتتحفظ بـ 200 فعلاً،
       عشان نتأكد إن الـ 400 سببه التحقق مش عطل في الإعداد.
+
+   ملحوظة دقة مهمة عن قيمة "many": مدخلات المخزون وحد التنبيه
+   الحقيقية في اللوحة من نوع type="number" (المدخلات
+   data-vstock و data-vlow في editorHtml داخل
+   backend/admin-render.js). في متصفح حقيقي، النوع ده يقدر
+   ينتج قيم زي "5.5" و"-2" و"2.5" في .value لأن المستخدم يقدر
+   يكتب أعداد عشرية وسالبة فيه. أما أي نص غير رقمي زي "many"
+   فمستحيل يتكتب في مدخل type="number" — المتصفح بيخلي .value
+   فاضية "" في الحالة دي. عشان كده "many" هنا مش قيمة كتبها
+   مستخدم في اللوحة: الـ DOM الوهمي بيحقنها عمداً لمحاكاة DOM
+   مُتلاعَب فيه أو عميل غير متصفح بيكلّم الخادم مباشرة. ده
+   اختبار دفاعي لمدخلات الخادم (malformed-DOM / server-input):
+   التحقق الصارم في الخادم لازم يرفضها بغض النظر عما يرسله
+   العميل، وممنوع الاعتماد على إن المتصفح هيمنعها.
    ========================================================= */
 
 /* لازم تتظبط قبل أي require لوحدات الـ backend: db.js بيقرا
@@ -211,7 +226,7 @@ const SEED = [{
 
 /* ================= الاختبارات ================= */
 
-test('collect() runs end-to-end and keeps invalid stock/threshold as the exact raw strings typed', () => {
+test('collect() runs end-to-end and preserves invalid stock/threshold raw strings — decimals/negative as typed, "many" as an injected malformed value', () => {
   const { collect } = buildPanel(INVALID_ROWS);
   const p = collect();
 
@@ -231,7 +246,11 @@ test('collect() runs end-to-end and keeps invalid stock/threshold as the exact r
   assert.equal(typeof p.variants[0].lowStockThreshold, 'string');
   assert.equal(p.variants[0].lowStockThreshold, '2.5');
 
-  /* الصف التاني: سالب وغير رقمي — بيعدّي زي ما هو كنص */
+  /* الصف التاني: سالب وغير رقمي — بيعدّي زي ما هو كنص.
+     السالب "-2" قيمة يقدر المستخدم يكتبها في مدخل type="number"
+     الحقيقي، أما "many" فمحقونة في الـ DOM الوهمي عمداً (قيمة
+     مشوّهة malformed) ومش مكتوبة من مستخدم — شوف ملحوظة الدقة
+     في ترويسة الملف */
   assert.equal(p.variants[1].colorId, 'navy');
   assert.equal(p.variants[1].size, 34);
   assert.equal(p.variants[1].sku, 'NAVY-34');
