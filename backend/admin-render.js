@@ -118,6 +118,19 @@ button{font-family:inherit}
 .login p{text-align:center;font-size:12.5px;color:var(--muted);margin:0 0 18px}
 .login input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font-family:inherit;font-size:15px;margin-bottom:10px}
 .login .err{background:#fff2f2;color:#b01218;border:1px solid #ffd4d6;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:700;margin-bottom:10px}
+/* جدول المتغيرات */
+.vtable{width:100%;border-collapse:collapse;font-size:12.5px;min-width:640px}
+.vtable th,.vtable td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle;white-space:nowrap}
+.vtable th{background:#fafafa;font-weight:800}
+.vtable input[type=text],.vtable input[type=number]{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;font-family:inherit;font-size:12.5px;background:#fff;color:var(--ink)}
+.vtable input.vsku{min-width:110px}
+.vtable input.vnum{width:74px}
+.vtable tr.uncounted td{background:#fffaf0}
+.vtable tr.orphan td{background:#fff2f2}
+.chip.warn{color:#8a5a00;background:#fff8e6;border-color:#f2d99b}
+.chip.ok{color:#12643a;background:#eefaf2;border-color:#c9ecd5}
+.vsummary{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:8px}
+.vwarn{font-size:12px;color:#b01218;font-weight:700;margin-top:8px;line-height:1.7}
 `;
 
 function shell({ title, body, extra }) {
@@ -204,6 +217,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     <button class="btn btn-primary" id="addBtn" type="button">＋ منتج جديد</button>
   </div>
   <div class="grid" id="list"></div>
+  <div id="saveError" class="banner" style="display:none;background:#fff2f2;border-color:#ffd4d6;color:#b01218;white-space:pre-line"></div>
   <div class="savebar">
     <span class="st" id="saveState">كل حاجة محفوظة</span>
     <button class="btn btn-ghost" id="reloadBtn" type="button">إلغاء التعديلات</button>
@@ -261,6 +275,89 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     });
     return out.filter(function(n,i,a){ return n>0 && n<100 && a.indexOf(n)===i; });
   }
+  /* ---------- product variants (color x size) ---------- */
+  function variantKey(colorId, size){ return String(colorId || '') + ':' + Number(size); }
+
+  /* Exact mirror of slugify() in backend/store.js, including the full Arabic
+     TRANSLIT table (diacritics and tatweel map to ''). Used ONLY to generate
+     IDs for colors that do not have one yet, so a client-generated ID is the
+     same ID the server would produce. */
+  function serverSlugify(input){
+    var map = {'ا':'a','أ':'a','إ':'e','آ':'a','ب':'b','ت':'t','ث':'th','ج':'g','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'k','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y','ى':'a','ة':'a','ء':'','ئ':'e','ؤ':'o'};
+    map[String.fromCharCode(0x0671)] = 'a';
+    [0x064B, 0x064C, 0x064D, 0x064E, 0x064F, 0x0650, 0x0651, 0x0652, 0x0640].forEach(function(cp){ map[String.fromCharCode(cp)] = ''; });
+    var s = String(input == null ? '' : input).trim().toLowerCase();
+    var out = '';
+    for (var i = 0; i < s.length; i++){ var ch = s[i]; out += (map[ch] !== undefined ? map[ch] : ch); }
+    out = out.normalize('NFKD')
+      .replace(new RegExp('[' + String.fromCharCode(0x0300) + '-' + String.fromCharCode(0x036F) + ']', 'g'), '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '');
+    if (out.length > 60) out = out.slice(0, 60).replace(/-+$/, '');
+    return out;
+  }
+
+  /* Existing color IDs are preserved EXACTLY as they are - never re-slugged,
+     never renamed - so variants stay bound to their colors. Only a color with
+     no ID (or an empty/blank one) gets a generated ID, using the server's own
+     slugify rules. Duplicate handling mirrors the server for generated IDs:
+     the first keeps the slug, later ones get -2, -3... Existing IDs are
+     registered as used but are never themselves suffixed or changed. */
+  function resolveColorIds(colors){
+    var used = {};
+    (colors || []).forEach(function(c, idx){
+      var existing = c.id == null ? '' : String(c.id);
+      if (existing.trim()) { c.id = existing; used[c.id] = 1; return; }
+      var base = serverSlugify(c.name || '') || ('c' + (idx + 1));
+      var id = base, n = 2;
+      while (used[id]) id = base + '-' + (n++);
+      used[id] = 1;
+      c.id = id;
+    });
+    return colors || [];
+  }
+
+  /* Stock entry rules: empty = not counted yet. A valid number = counted now,
+     unless it is the unchanged value of an already-counted variant, which
+     keeps its original count timestamp. */
+  function applyStockEdit(orig, rawValue, nowIso){
+    var raw = String(rawValue == null ? '' : rawValue).trim();
+    if (raw === '') return { stock: null, needsStockCount: true, stockCountedAt: null };
+    var n = Number(raw);
+    if (!isFinite(n) || n < 0) {
+      return {
+        stock: orig && orig.stock != null ? orig.stock : null,
+        needsStockCount: orig ? orig.needsStockCount !== false : true,
+        stockCountedAt: orig && orig.stockCountedAt ? orig.stockCountedAt : null
+      };
+    }
+    var v = Math.floor(n);
+    if (orig && orig.stock === v && orig.needsStockCount === false && orig.stockCountedAt) {
+      return { stock: v, needsStockCount: false, stockCountedAt: orig.stockCountedAt };
+    }
+    return { stock: v, needsStockCount: false, stockCountedAt: nowIso };
+  }
+
+  /* Adds only the missing color x size combinations. Existing variants are
+     never modified, reordered, or duplicated. New variants start uncounted. */
+  function generateMissingVariants(work){
+    resolveColorIds(work.colors || []);
+    if (!Array.isArray(work.variants)) work.variants = [];
+    var have = {};
+    work.variants.forEach(function(v){ have[variantKey(v.colorId, v.size)] = 1; });
+    var added = 0;
+    (work.colors || []).forEach(function(c){
+      (work.sizes || []).forEach(function(sz){
+        var key = variantKey(c.id, sz);
+        if (!have[key]) {
+          work.variants.push({ colorId: c.id, size: Number(sz), sku: '', stock: null, lowStockThreshold: null, active: true, needsStockCount: true, stockCountedAt: null });
+          have[key] = 1;
+          added++;
+        }
+      });
+    });
+    return added;
+  }
+
   function offersText(p){
     var o = p.offers || [];
     if (!o.length) return '';
@@ -354,10 +451,44 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     }).join('');
 
     var colors = (p.colors||[]).map(function(c, k){
-      return '<div class="crow"><input type="text" data-cname="' + k + '" value="' + esc(c.name) + '" placeholder="اسم اللون (مثلاً كحلي)">' +
+      return '<div class="crow"><input type="text" data-cname="' + k + '" data-cid="' + esc(c.id || '') + '" value="' + esc(c.name) + '" placeholder="اسم اللون (مثلاً كحلي)">' +
         '<input type="color" data-chex="' + k + '" value="' + esc(c.hex || '#888888') + '">' +
         '<button class="btn btn-ghost btn-sm" type="button" data-crm="' + k + '">✕</button></div>';
     }).join('');
+
+    var colorById = {};
+    (p.colors || []).forEach(function(c){ if (c.id) colorById[c.id] = c; });
+    var vRows = (p.variants || []).map(function(v, k){
+      var c = colorById[v.colorId];
+      var uncounted = v.needsStockCount !== false || v.stock == null;
+      var low = !uncounted && v.lowStockThreshold != null && Number(v.stock) <= Number(v.lowStockThreshold);
+      var status = uncounted
+        ? '<span class="chip warn">لسه متعدّش</span>'
+        : '<span class="chip ok">اتعدّ</span>' + (v.stockCountedAt ? '<div style="font-size:10.5px;color:#71717a">' + esc(String(v.stockCountedAt).slice(0, 10)) + '</div>' : '');
+      if (low) status += ' <span class="chip warn">مخزون قليل</span>';
+      return '<tr class="' + (c ? (uncounted ? 'uncounted' : '') : 'orphan') + '">' +
+        '<td>' + (c ? esc(c.name) : '<b>⚠ لون محذوف</b><div style="font-size:10.5px">' + esc(v.colorId || '') + '</div>') + '</td>' +
+        '<td>' + esc(v.size) + '</td>' +
+        '<td><input type="text" class="vsku" data-vsku="' + k + '" value="' + esc(v.sku || '') + '" placeholder="SKU"></td>' +
+        '<td><input type="number" class="vnum" data-vstock="' + k + '" min="0" step="1" value="' + (v.stock == null ? '' : esc(v.stock)) + '" placeholder="متعدّش"></td>' +
+        '<td><input type="number" class="vnum" data-vlow="' + k + '" min="0" step="1" value="' + (v.lowStockThreshold == null ? '' : esc(v.lowStockThreshold)) + '"></td>' +
+        '<td>' + status + '</td>' +
+        '<td><input type="checkbox" data-vactive="' + k + '" ' + (v.active === false ? '' : 'checked') + ' style="width:18px;height:18px;accent-color:var(--red)"></td>' +
+        '<td><button class="btn btn-ghost btn-sm" type="button" data-vrm="' + k + '">✕</button></td>' +
+      '</tr>';
+    }).join('');
+    var vUncounted = (p.variants || []).filter(function(v){ return v.needsStockCount !== false || v.stock == null; }).length;
+    var vOrphans = (p.variants || []).filter(function(v){ return !colorById[v.colorId]; }).length;
+    var variantsHtml =
+      '<div class="f"><label>متغيرات المنتج (لون × مقاس)</label>' +
+      '<div class="vsummary">' + (p.variants || []).length + ' متغير' + (vUncounted ? ' · ' + vUncounted + ' لسه متعدّش' : '') + '</div>' +
+      ((p.variants && p.variants.length)
+        ? '<div class="oscroll"><table class="vtable"><thead><tr><th>اللون</th><th>المقاس</th><th>SKU</th><th>المخزون</th><th>حد التنبيه</th><th>حالة العدّ</th><th>متاح</th><th></th></tr></thead><tbody>' + vRows + '</tbody></table></div>'
+        : '<div style="font-size:12px;color:#71717a">مفيش متغيرات لسه — ولّد التركيبات من الألوان والمقاسات.</div>') +
+      '<button class="btn btn-ghost btn-sm" type="button" id="genVariants" style="margin-top:8px">＋ توليد التركيبات الناقصة</button>' +
+      '<div class="hint">التوليد بيضيف الناقص بس ومبيغيّرش أي متغير موجود. المتغير الجديد بيبدأ «لسه متعدّش» (مخزونه فاضي) لحد ما تكتب مخزونه بنفسك — وكتابة أي رقم، حتى صفر، بتسجّله كمعدود بتاريخ دلوقتي. الصفر المعدود بيظهر كرقم 0، واللي متعدّش بيظهر مكانه «متعدّش».</div>' +
+      (vOrphans ? '<div class="vwarn">⚠ فيه ' + vOrphans + ' متغير مربوط بلون مش موجود على المنتج. الحفظ هيترفض لحد ما ترجّع اللون أو تحذف المتغير — المتغيرات مش هتتحذف ولا هتتنقل لوحدها.</div>' : '') +
+      '</div>';
 
     return '' +
       '<div class="f"><label>صور المنتج</label>' +
@@ -385,6 +516,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       '</div>' +
       '<div class="f"><label>الألوان</label><div class="colors" id="colors">' + (colors || '<span style="font-size:12px;color:#71717a">مفيش ألوان</span>') + '</div>' +
         '<button class="btn btn-ghost btn-sm" type="button" id="addColor" style="margin-top:8px">＋ أضف لون</button></div>' +
+      variantsHtml +
       '<div class="f"><label class="toggle"><input type="checkbox" id="fActive" ' + (p.active === false ? '' : 'checked') + '> متاح للبيع (ظاهر في الموقع)</label></div>';
   }
 
@@ -409,9 +541,31 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       var k = inp.getAttribute('data-cname');
       var hex = document.querySelector('[data-chex="' + k + '"]');
       var name = inp.value.trim();
-      if (name) cs.push({ name: name, hex: (hex && hex.value) || '#888888' });
+      var id = inp.getAttribute('data-cid') || '';
+      if (name) cs.push({ id: id, name: name, hex: (hex && hex.value) || '#888888' });
     });
     p.colors = cs;
+    var nowIso = new Date().toISOString();
+    var vs = [];
+    document.querySelectorAll('[data-vsku]').forEach(function(inp){
+      var k = inp.getAttribute('data-vsku');
+      var orig = (p.variants || [])[Number(k)] || {};
+      var stockInp = document.querySelector('[data-vstock="' + k + '"]');
+      var lowInp = document.querySelector('[data-vlow="' + k + '"]');
+      var actInp = document.querySelector('[data-vactive="' + k + '"]');
+      var st = applyStockEdit(orig, stockInp ? stockInp.value : '', nowIso);
+      var lowRaw = lowInp ? String(lowInp.value).trim() : '';
+      vs.push({
+        colorId: orig.colorId, size: orig.size,
+        sku: inp.value.trim(),
+        stock: st.stock,
+        lowStockThreshold: lowRaw === '' ? null : Math.max(0, Math.floor(Number(lowRaw)) || 0),
+        active: actInp ? !!actInp.checked : true,
+        needsStockCount: st.needsStockCount,
+        stockCountedAt: st.stockCountedAt
+      });
+    });
+    if (document.querySelectorAll('[data-vsku]').length || p.variants) p.variants = vs;
     return p;
   }
 
@@ -446,6 +600,20 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
         state.work.colors.splice(Number(this.getAttribute('data-crm')), 1);
         $('dlgBody').innerHTML = editorHtml(state.work); bindEditor();
       });
+    });
+    document.querySelectorAll('[data-vrm]').forEach(function(b){
+      b.addEventListener('click', function(){
+        collect();
+        state.work.variants.splice(Number(this.getAttribute('data-vrm')), 1);
+        $('dlgBody').innerHTML = editorHtml(state.work); bindEditor();
+      });
+    });
+    var genBtn = $('genVariants');
+    if (genBtn) genBtn.addEventListener('click', function(){
+      collect();
+      var added = generateMissingVariants(state.work);
+      $('dlgBody').innerHTML = editorHtml(state.work); bindEditor();
+      toast(added ? ('اتضاف ' + added + ' متغير جديد — لسه متعدّوش') : 'مفيش تركيبات ناقصة');
     });
     $('addColor').addEventListener('click', function(){
       collect();
@@ -550,7 +718,21 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       .then(function(r){ return r.json(); })
       .then(function(res){
         btn.textContent = 'حفظ التغييرات';
-        if (!res.ok) { toast(res.error === 'storage' ? 'التخزين مش متظبط' : 'مش اتحفظ، جرب تاني'); btn.disabled = false; return; }
+        if (!res.ok) {
+          btn.disabled = false;
+          if (res.error === 'variants') {
+            var se = $('saveError');
+            var lines = (res.details && res.details.length) ? res.details : [res.message || 'invalid variants'];
+            se.textContent = 'أخطاء في المتغيرات — مفيش حاجة اتحفظت:\n' + lines.join('\n');
+            se.style.display = 'block';
+            se.scrollIntoView({ block: 'center' });
+            toast('صلّح أخطاء المتغيرات الأول');
+          } else {
+            toast(res.error === 'storage' ? 'التخزين مش متظبط' : 'مش اتحفظ، جرب تاني');
+          }
+          return;
+        }
+        $('saveError').style.display = 'none';
         state.products = res.products;
         markDirty(false);
         render();
