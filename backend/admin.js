@@ -405,14 +405,19 @@ module.exports = async function handler(req, res) {
          الاختيارات اتغيّرت فعلاً عن المخزّنة؛ أما حفظ المنتجات نفسه
          فبيتكتب على Blob عادي ولازم يعدّي. */
       const settings = await currentStoreSettings();
-      const currentSlugs = Array.isArray(settings.heroProductSlugs) ? settings.heroProductSlugs : [];
       const availableSlugs = new Set(list.map((p) => p.slug));
-      const sentSlugs = [...new Set(
-        body.heroProductSlugs
+      /* بنقارن الطرفين بعد تنقيح متماثل: الـ slugs المخزّنة ممكن
+         تحمل قيم قديمة (منتج اتمسح، تكرار، مسافات) واللوحة ماتقدرش
+         تعبّر إلا عن منتجات موجودة، فالفرق الشكلي ده مش تغيير
+         فعلي في اختيار البانر وماينفعش يمنع حفظ المنتجات. */
+      const canonicalSlugs = (arr) => [...new Set(
+        (Array.isArray(arr) ? arr : [])
           .filter((slug) => typeof slug === 'string')
           .map((slug) => slug.trim())
           .filter((slug) => availableSlugs.has(slug))
       )].slice(0, 4);
+      const currentSlugs = canonicalSlugs(settings.heroProductSlugs);
+      const sentSlugs = canonicalSlugs(body.heroProductSlugs);
       if (JSON.stringify(sentSlugs) !== JSON.stringify(currentSlugs)) {
         return sendJson(res, 500, { ok: false, error: 'settings-storage' });
       }
