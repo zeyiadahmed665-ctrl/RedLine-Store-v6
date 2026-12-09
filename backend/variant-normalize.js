@@ -14,6 +14,13 @@
      موجود بنستنتجه: المخزون اللي لسه متعدّش (stock === null)
      يبقى needsStockCount = true.
    - stockCountedAt: بيتحفظ زي ما هو (نص أو null).
+   - stock و lowStockThreshold في وضع strict (حفظ اللوحة): أي
+     قيمة موجودة لازم تكون عدداً صحيحاً غير سالب — السالب أو
+     العشري أو غير الرقمي (نص مش رقم، boolean، كائن، NaN)
+     بيرجع خطأ واضح والحفظ بيترفض، بدل ما يتحول بصمت لـ null
+     أو يتقرب لأسفل. الفاضي أو null معناه «لسه متعدّش»
+     وبيبقى null. في وضع التشغيل (strict = false) التسامح
+     القديم بتاع optionalCount زي ما هو بالظبط.
    - المتغير اليتيم (لون أو مقاس مش موجود على المنتج) أو
      المكرر (نفس اللون × المقاس مرتين):
        strict = true  (حفظ اللوحة): بيرجع خطأ واضح في errors
@@ -35,6 +42,22 @@ function optionalCount(value) {
   if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+}
+
+/* فحص صارم لقيمة عدّ (stock / lowStockThreshold) في مسار الحفظ:
+   القيمة الموجودة لازم تكون عدداً صحيحاً غير سالب بالقيمة —
+   النص الرقمي الصحيح (زي "5") بيُقبل وبيتحول لرقم، زي ما
+   optionalCount بيتعامل مع المدخلات الرقمية أصلاً. أي حاجة
+   غير كده (سالب، عشري زي 5.5 أو "5.5"، نص غير رقمي، boolean،
+   كائن، NaN، Infinity) بترجع ok: false وبتتحول لخطأ حفظ.
+   null / undefined / النص الفاضي = «لسه متعدّش» → value: null. */
+function strictCount(value) {
+  if (value === null || value === undefined) return { ok: true, value: null };
+  if (typeof value === 'string' && value.trim() === '') return { ok: true, value: null };
+  if (typeof value !== 'number' && typeof value !== 'string') return { ok: false };
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) return { ok: false };
+  return { ok: true, value: n === 0 ? 0 : n };
 }
 
 function normalizeVariants(rawVariants, colors, sizes, options) {
@@ -87,7 +110,30 @@ function normalizeVariants(rawVariants, colors, sizes, options) {
     }
     seen.add(key);
 
-    const stock = optionalCount(raw.stock);
+    let stock;
+    let lowStockThreshold;
+    if (strict) {
+      const sc = strictCount(raw.stock);
+      const tc = strictCount(raw.lowStockThreshold);
+      let countsValid = true;
+      if (!sc.ok) {
+        errors.push(label + ' has an invalid stock value. Stock must be a non-negative whole number, ' +
+          'or left empty if it has not been counted yet.');
+        countsValid = false;
+      }
+      if (!tc.ok) {
+        errors.push(label + ' has an invalid low-stock threshold. The threshold must be a non-negative whole number, ' +
+          'or left empty.');
+        countsValid = false;
+      }
+      if (!countsValid) return;
+      stock = sc.value;
+      lowStockThreshold = tc.value;
+    } else {
+      stock = optionalCount(raw.stock);
+      lowStockThreshold = optionalCount(raw.lowStockThreshold);
+    }
+
     const needsStockCount = typeof raw.needsStockCount === 'boolean'
       ? raw.needsStockCount
       : stock === null;
@@ -100,7 +146,7 @@ function normalizeVariants(rawVariants, colors, sizes, options) {
       size,
       sku,
       stock,
-      lowStockThreshold: optionalCount(raw.lowStockThreshold),
+      lowStockThreshold,
       active: raw.active !== false,
       needsStockCount,
       stockCountedAt
