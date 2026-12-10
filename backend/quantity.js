@@ -61,4 +61,92 @@ function stepQty(offers, available, qty, dir) {
   return list[next];
 }
 
-module.exports = { offerQtys, selectableQtys, maxSelectable, clampQty, stepQty };
+/* خطوة خلية اختيار متعدد: 0 ثم كميات العروض المسموحة */
+function stepCellQty(offers, available, qty, dir) {
+  const list = [0, ...selectableQtys(offers, available)];
+  const cur = Number(qty) || 0;
+  let i = list.indexOf(cur);
+  if (i === -1) { // كمية قديمة فوق المتاح: النقص يرجع لأكبر مسموحة
+    if (dir < 0) return list[list.length - 1];
+    return cur;
+  }
+  const next = dir > 0 ? Math.min(i + 1, list.length - 1) : Math.max(i - 1, 0);
+  return list[next];
+}
+
+/* دمج سطور متطابقة (نفس منتج+لون+مقاس) قبل التسعير/الهوية */
+function lineKeyOf(l) {
+  return [l && l.slug, l && (l.colorId != null ? l.colorId : l.color),
+    String(l && l.size)].join('|');
+}
+function mergeIdenticalLines(lines) {
+  const byKey = new Map();
+  for (const l of Array.isArray(lines) ? lines : []) {
+    if (!l) continue;
+    const k = lineKeyOf(l);
+    if (byKey.has(k)) byKey.get(k).qty += Number(l.qty) || 0;
+    else byKey.set(k, { ...l, qty: Number(l.qty) || 0 });
+  }
+  return [...byKey.values()];
+}
+
+/* ترتيب قانوني ثابت: rankOf بيرجع مصفوفة مفاتيح مقارنة */
+function canonicalLines(lines, rankOf) {
+  return (Array.isArray(lines) ? lines.slice() : []).sort((a, b) => {
+    const ra = rankOf(a) || [];
+    const rb = rankOf(b) || [];
+    for (let i = 0; i < Math.max(ra.length, rb.length); i++) {
+      if (ra[i] < rb[i]) return -1;
+      if (ra[i] > rb[i]) return 1;
+    }
+    return 0;
+  });
+}
+
+/* فحص دمج سلة: الكمية بعد الدمج لازم تكون كمية عرض مسعّرة
+   ولا تتجاوز المتاح المعروف */
+function cartMergeCheck(existingQty, addQty, offers, available) {
+  const next = (Number(existingQty) || 0) + (Number(addQty) || 0);
+  if (available !== null && available !== undefined &&
+      Number.isFinite(Number(available)) && next > Number(available)) {
+    return { ok: false, next, reason: 'stock' };
+  }
+  if (!offerQtys(offers).includes(next)) {
+    return { ok: false, next, reason: 'unpriced' };
+  }
+  return { ok: true, next, reason: null };
+}
+
+/* دمج سلة + اختيارات معلقة عند الشراء: كل تركيبة معلقة
+   تُفحص بعد دمجها مع سطر السلة المطابق (سعر + مخزون عبر
+   validate). الصالحة تندمج، والمتعارضة تُستبعد من الطلب
+   وتُرجع في conflicts برسالتها — لا تُفقد صامتًا ولا تُفشل
+   طلب سلة صالح، والسلة نفسها لا تُمس أبدًا هنا. */
+function resolveCartPending(cart, pending, validate) {
+  const cartLines = Array.isArray(cart) ? cart : [];
+  const acceptedPending = [];
+  const conflicts = [];
+  for (const line of Array.isArray(pending) ? pending : []) {
+    if (!line) continue;
+    const match = cartLines.find((l) => lineKeyOf(l) === lineKeyOf(line));
+    const cartQty = match ? Number(match.qty) || 0 : 0;
+    const pendingQty = Number(line.qty) || 0;
+    const mergedQty = cartQty + pendingQty;
+    const check = validate
+      ? validate({ line, cartQty, pendingQty, mergedQty })
+      : { ok: true, reason: null };
+    if (check && check.ok) acceptedPending.push(line);
+    else conflicts.push({ ...line, cartQty, pendingQty, mergedQty, reason: (check && check.reason) || 'invalid' });
+  }
+  return {
+    lines: mergeIdenticalLines([...cartLines, ...acceptedPending]),
+    acceptedPending,
+    conflicts
+  };
+}
+
+module.exports = {
+  offerQtys, selectableQtys, maxSelectable, clampQty, stepQty,
+  stepCellQty, lineKeyOf, mergeIdenticalLines, canonicalLines, cartMergeCheck,
+  resolveCartPending
+};

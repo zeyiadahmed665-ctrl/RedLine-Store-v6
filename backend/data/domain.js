@@ -1545,7 +1545,15 @@ async function placeOrder(adapter, input, options) {
       }
       if (applied.reason === 'insufficient') {
         await compensate();
-        return { ok: false, error: 'stock' };
+        /* تفاصيل التركيبة الفاشلة للواجهة (متوافقة رجعيًا:
+           error يفضل 'stock' وfailedLine إضافة اختيارية) */
+        return {
+          ok: false, error: 'stock',
+          failedLine: {
+            slug: plan.slug, colorId: plan.colorId,
+            size: plan.size, reason: 'insufficient'
+          }
+        };
       }
       if (applied.reason === 'uncounted' || applied.reason === 'missing') {
         if (plan.snapshotCounted) {

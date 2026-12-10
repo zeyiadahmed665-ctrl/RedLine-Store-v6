@@ -254,9 +254,10 @@ test('rate: stock rejection and busy dedupe do not consume quota', async () => {
     stockCountedAt: min(-1440), version: 1, createdAt: min(-1440), updatedAt: min(-1440)
   });
   for (let i = 0; i < 6; i++) {
-    assert.deepEqual(
-      await domain.placeOrder(adapter, orderInput(phone, min(0))),
-      { ok: false, error: 'stock' });
+    const rejected = await domain.placeOrder(adapter, orderInput(phone, min(0)));
+    assert.equal(rejected.ok, false);
+    assert.equal(rejected.error, 'stock');
+    assert.ok(rejected.failedLine, 'failed combination detail');
   }
   /* in-flight dedupe claim -> busy, also free */
   await adapter.claimDedupe(phone + '|busy-items', min(0));

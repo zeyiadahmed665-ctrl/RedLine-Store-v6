@@ -37,7 +37,10 @@ function newIdempotencyKey() {
 function payloadFingerprint(core) {
   return JSON.stringify([
     core.name, core.phone, core.governorate, core.address, core.notes,
-    core.items.map((i) => [i.slug, i.colorId, i.size, i.qty])
+    /* ترتيب قانوني قبل البصمة: نفس التركيبات بأي ترتيب إدخال
+       = نفس البصمة والمفتاح */
+    core.items.map((i) => [i.slug, i.colorId, String(i.size), i.qty])
+      .sort((a, b) => a.join('|') < b.join('|') ? -1 : 1)
   ]);
 }
 
@@ -97,7 +100,17 @@ export default function OrderForm({ govs }) {
     setTimeout(() => { if (errRef.current) errRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 30);
   };
 
-  const lines = currentLines();
+  const checkout = s.checkoutLines ? s.checkoutLines()
+    : { lines: currentLines(), acceptedPending: [], conflicts: [] };
+  const lines = checkout.lines;
+  const reasonText = (reason) => T(
+    reason === 'insufficient' ? 'order.reasonStock'
+      : reason === 'missing-combination' ? 'order.reasonMissing'
+        : 'order.reasonUnpriced');
+  const conflictNotices = (checkout.conflicts || []).map((c) => T('order.pendingExcluded', {
+    color: colorLabel(c) || c.colorName || c.color || '-',
+    size: c.size, reason: reasonText(c.reason)
+  }));
   const summary = lines.length
     ? lines.map((l) => T('summary.line', {
       title: lineTitle(l), color: colorLabel(l), size: l.size, qty: l.qty, price: money(priceFor(l.slug, l.qty))
@@ -124,8 +137,25 @@ export default function OrderForm({ govs }) {
     if (!phoneOk) problems.push(T('valid.phone'));
     if (!govOk) problems.push(T('valid.gov'));
     if (!addressOk) problems.push(T('valid.address'));
-    const cur = currentLines();
-    if (!cur.length) problems.push(pageType === 'product' ? T('valid.pickProduct') : T('valid.emptyCart'));
+    const curCheckout = s.checkoutLines ? s.checkoutLines()
+      : { lines: currentLines(), acceptedPending: [], conflicts: [] };
+    const cur = curCheckout.lines;
+    if (!cur.length) {
+      /* معلقة متعارضة بس: الرسالة تسمي التركيبة وسببها بدل
+         رسالة عامة، والسلة/المعلقة ما بيتمسوش */
+      if (curCheckout.conflicts && curCheckout.conflicts.length) {
+        const c = curCheckout.conflicts[0];
+        if (s.setFailedCombo) {
+          s.setFailedCombo({ slug: c.slug, colorId: c.color, size: c.size, reason: c.reason });
+        }
+        fail(T('order.pendingExcluded', {
+          color: colorLabel(c) || c.colorName || c.color || '-',
+          size: c.size, reason: reasonText(c.reason)
+        }));
+        return;
+      }
+      problems.push(pageType === 'product' ? T('valid.pickProduct') : T('valid.emptyCart'));
+    }
     if (problems.length) { fail(problems.join(' · ')); return; }
 
     if (!ordersUrl) { fail(T('order.notConfigured'), true); return; }
@@ -135,7 +165,12 @@ export default function OrderForm({ govs }) {
       if (last && Date.now() - last < COOLDOWN_MS) { fail(T('order.cooldown')); return; }
     } catch (e1) { /* تجاهل */ }
 
-    if (!s.cart.length) s.setCart(cur.slice());
+    if (!s.cart.length) {
+      s.setCart(cur.slice());
+      /* المقبولة انتقلت للسلة: مسحها من المعلقة حتى لا تُدمج
+         مرتين عند إعادة المحاولة بعد فشل */
+      if (s.clearPendingFor) s.clearPendingFor(curCheckout.acceptedPending || []);
+    }
 
     let total = 0;
     const items = cur.map((l) => {
@@ -176,6 +211,10 @@ export default function OrderForm({ govs }) {
         clearAttemptKey(); // النجاح بيقفل المحاولة: الشراء الجاي مفتاح جديد
         try { localStorage.setItem(LAST_ORDER_KEY, String(Date.now())); } catch (e3) { /* تجاهل */ }
         s.setCart([]);
+        /* المعلقة اللي دخلت الطلب تتمسح، والمتعارضة المستبعدة
+           تفضل في الشبكة للتعديل — لا فقد صامت */
+        if (s.clearPendingFor) s.clearPendingFor(curCheckout.acceptedPending || []);
+        else if (s.clearPending) s.clearPending();
         s.refreshStock(); // المتاح الجديد من الخادم، مش خصم محلي متخمن
         setDoneId(out.id || out.orderId || '-');
         s.showToast(T('order.successTitle'));
@@ -186,7 +225,23 @@ export default function OrderForm({ govs }) {
         return;
       }
       const code = out && out.error ? String(out.error) : '';
-      if (code === 'stock') { s.refreshStock(); fail(T('order.errStock')); }
+      const fl = out && out.failedLine ? out.failedLine : null;
+      if (out && out.detail && out.detail.reason === 'too-many-combinations') {
+        fail(T('order.errTooMany'));
+      } else if (fl && (code === 'stock' || code === 'invalid')) {
+        /* كل أسباب فشل تركيبة تسمي اللون والمقاس والسبب بنفس
+           أسلوب رسالة نقص المخزون، مع تظليل الخلية */
+        s.refreshStock();
+        if (s.setFailedCombo) s.setFailedCombo(fl);
+        const vars = {
+          color: (s.colorLabel ? s.colorLabel({ color: fl.colorId }) : '') || fl.colorId || '-',
+          size: fl.size
+        };
+        if (fl.reason === 'missing-combination') fail(T('order.errMissingCombo', vars));
+        else if (fl.reason === 'unpriced-quantity') fail(T('order.errUnpricedCombo', vars));
+        else fail(T('order.errStockCombo', vars));
+      }
+      else if (code === 'stock') { s.refreshStock(); fail(T('order.errStock')); }
       else if (code === 'rate') fail(T('order.errRate'), true);
       else if (code === 'invalid') fail(T('order.errInvalid'));
       else if (code === 'busy') fail(T('order.errBusy'), true);
@@ -205,6 +260,9 @@ export default function OrderForm({ govs }) {
     <section className="block order" id="order">
       <div className="block-head"><h2>{T('order.title')}</h2><span className="hint">{T('order.noAccount')}</span></div>
       <p className="mini-note">{T('order.intro')}</p>
+      {conflictNotices.map((msg, i) => (
+        <p className="mini-note" key={i} role="note">{msg}</p>
+      ))}
       <div className="order-summary" id="orderSummary" hidden={!summary || doneId !== null}>{summary}</div>
       <div className="order-success" id="orderSuccess" hidden={doneId === null}>
         <span className="ok-ic" aria-hidden="true"><Check /></span>

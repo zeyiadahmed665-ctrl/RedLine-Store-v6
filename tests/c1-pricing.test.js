@@ -82,7 +82,7 @@ for (const qty of [4, 10, 0, -1, -5]) {
     const d = await require('../backend/db.js').getDb();
     const before = (await d.recentOrders(1000)).length;
     const r = await call(payload(qty));
-    assert.deepEqual(r.json, { ok: false, error: 'invalid' });
+    assert.equal(r.json.ok, false); assert.equal(r.json.error, 'invalid'); assert.ok(r.json.failedLine, 'failed combination detail');
     assert.equal((await d.recentOrders(1000)).length, before);
   });
 }
@@ -91,7 +91,7 @@ test('handler: سطر مقبول + سطر كمية 4 = الطلب كله مرف�
   const p = payload(1);
   p.items.push({ slug: 'cargo-pants', colorId: product.colors[1].id, color: product.colors[1].name, size: product.sizes[1], qty: 4 });
   const r = await call(p);
-  assert.deepEqual(r.json, { ok: false, error: 'invalid' });
+  assert.equal(r.json.ok, false); assert.equal(r.json.error, 'invalid'); assert.ok(r.json.failedLine, 'failed combination detail');
 });
 
 /* ---------- نفس القاعدة في الواجهة (priceFor الفعلية من StoreProvider.js) ---------- */
@@ -119,19 +119,19 @@ test('handler: لون غير موجود مرفوض حتى لو أرسل العم
   p.items[0].colorId = 'not-a-real-color';
   p.items[0].color = 'كحلي';
   const r = await call(p);
-  assert.deepEqual(r.json, { ok: false, error: 'invalid' });
+  assert.equal(r.json.ok, false); assert.equal(r.json.error, 'invalid'); assert.ok(r.json.failedLine, 'failed combination detail');
 });
 
 test('handler: مقاس غير موجود مرفوض', async () => {
   const p = payload(1);
   p.items[0].size = 99;
   const r = await call(p);
-  assert.deepEqual(r.json, { ok: false, error: 'invalid' });
+  assert.equal(r.json.ok, false); assert.equal(r.json.error, 'invalid'); assert.ok(r.json.failedLine, 'failed combination detail');
 });
 
 test('handler: المقاس العشري لا يتم تقريبه إلى مقاس صالح', async () => {
   const p = payload(1);
   p.items[0].size = 32.5;
   const r = await call(p);
-  assert.deepEqual(r.json, { ok: false, error: 'invalid' });
+  assert.equal(r.json.ok, false); assert.equal(r.json.error, 'invalid'); assert.ok(r.json.failedLine, 'failed combination detail');
 });

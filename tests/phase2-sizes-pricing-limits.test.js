@@ -204,15 +204,16 @@ const bundled = normalizeFallback(require('../data/products.json'))[0];
 let phoneSeq = 0;
 function orderPayload(itemCount) {
   phoneSeq++;
-  const item = {
-    slug: bundled.slug, colorId: bundled.colors[0].id,
-    color: bundled.colors[0].name, size: bundled.sizes[0], qty: 1
-  };
+  /* تركيبات مختلفة: السطور المتطابقة بتندمج قبل التسعير دلوقتي */
+  const combos = [];
+  for (const c of bundled.colors) for (const size of bundled.sizes) {
+    combos.push({ slug: bundled.slug, colorId: c.id, color: c.name, size, qty: 1 });
+  }
   return {
     name: 'Test User',
     phone: '01012' + String(400000 + phoneSeq),
     governorate: 'cairo', address: 'Test address 123',
-    items: Array.from({ length: itemCount }, () => ({ ...item }))
+    items: combos.slice(0, itemCount)
   };
 }
 function callOrder(body) {
@@ -251,6 +252,6 @@ test('order limit: 21 items rejected whole, no order created', async () => {
   const d = await db.getDb();
   const before = (await d.recentOrders(1000)).length;
   const r = await callOrder(orderPayload(21));
-  assert.deepEqual(r.json, { ok: false, error: 'invalid' });
+  assert.equal(r.json.ok, false); assert.equal(r.json.error, 'invalid'); assert.equal(r.json.detail.reason, 'too-many-combinations');
   assert.equal((await d.recentOrders(1000)).length, before);
 });

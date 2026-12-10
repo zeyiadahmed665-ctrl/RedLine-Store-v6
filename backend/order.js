@@ -24,6 +24,7 @@
 const { getDb } = require('./db');
 const { loadProducts } = require('./store');
 const { sizeToken } = require('./variant-normalize');
+const { mergeIdenticalLines } = require('./quantity');
 
 
 function normPhone(v) {
@@ -84,10 +85,23 @@ module.exports = async function handler(req, res) {
   const govLabel = String(body.governorateLabel || gov).trim();
   const address = String(body.address || '').trim();
   const notes = String(body.notes || '').trim().slice(0, 500);
-  const itemsIn = Array.isArray(body.items) ? body.items : [];
-  // حد صريح: أكتر من 20 بند يترفض كله بدل قصّ صامت يغيّر
-  // الإجمالي والمخزون من غير إعلان.
-  if (itemsIn.length > 20) return send(res, 200, { ok: false, error: 'invalid' });
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  /* دمج السطور المتطابقة (نفس منتج+لون+مقاس) قبل التسعير
+     وهوية التكرار: قطعة+قطعة لنفس التركيبة = كمية 2 بعرضها،
+     ونفس الشراء مقسمًا بشكل مختلف يبقى نفس itemsKey.
+     الحد 20 تركيبة مختلفة بعد الدمج؛ فوقها رفض كلي صريح. */
+  const itemsIn = mergeIdenticalLines(rawItems.map((it) => ({
+    slug: String((it && it.slug) || '').trim(),
+    colorId: String((it && it.colorId) || '').trim().slice(0, 60),
+    size: sizeToken(it && it.size),
+    qty: Math.round(Number(it && it.qty))
+  })));
+  if (itemsIn.length > 20) {
+    return send(res, 200, {
+      ok: false, error: 'invalid',
+      detail: { reason: 'too-many-combinations', limit: 20 }
+    });
+  }
 
   if (!(name.length >= 3) || !/[^\d\s]/.test(name)) return send(res, 200, { ok: false, error: 'invalid' });
   if (!/^01[0125]\d{8}$/.test(phone)) return send(res, 200, { ok: false, error: 'invalid' });
@@ -106,24 +120,47 @@ module.exports = async function handler(req, res) {
     const size = sizeToken(it && it.size);
     const colorId = String((it && it.colorId) || '').trim().slice(0, 60);
     const product = bySlug.get(slug);
-    if (!product || !(qty >= 1 && qty <= 10) || size === null) return send(res, 200, { ok: false, error: 'invalid' });
+    if (!product || !(qty >= 1 && qty <= 10) || size === null) {
+      return send(res, 200, {
+        ok: false, error: 'invalid',
+        failedLine: { slug, colorId, size, reason: 'invalid-line' }
+      });
+    }
 
     // لا نثق في الاسم أو اللون المرسل من المتصفح: نتحقق من ID والمقاس
     // مقابل كتالوج المنتج المحفوظ على السيرفر.
-    const color = (Array.isArray(product.colors) ? product.colors : [])
-      .find((c) => c && String(c.id || '') === colorId);
+    const productColors = Array.isArray(product.colors) ? product.colors : [];
+    /* منتج legacy بلا ألوان: colorId فارغ مقبول كما كان قابلًا
+       للبيع، واللون في اللقطة فارغ */
+    const color = productColors.find((c) => c && String(c.id || '') === colorId) ||
+      (!productColors.length && colorId === '' ? { id: '', name: '' } : null);
     const sizeExists = Array.isArray(product.sizes) &&
       product.sizes.some((s) => sizeToken(s) === size);
-    if (!color || !sizeExists) return send(res, 200, { ok: false, error: 'invalid' });
+    if (!color || !sizeExists) {
+      return send(res, 200, {
+        ok: false, error: 'invalid',
+        failedLine: { slug, colorId, size, reason: 'missing-combination' }
+      });
+    }
 
     // لو المنتج يستخدم Variants صريحة، لازم التركيبة نفسها تكون موجودة ومفعّلة.
     const variants = Array.isArray(product.variants) ? product.variants : [];
     if (variants.length) {
       const variant = variants.find((v) => v && v.colorId === colorId && sizeToken(v.size) === size);
-      if (!variant || variant.active === false) return send(res, 200, { ok: false, error: 'invalid' });
+      if (!variant || variant.active === false) {
+        return send(res, 200, {
+          ok: false, error: 'invalid',
+          failedLine: { slug, colorId, size, reason: 'missing-combination' }
+        });
+      }
     }
     const price = linePrice(product, qty);
-    if (!(price > 0)) return send(res, 200, { ok: false, error: 'invalid' });
+    if (!(price > 0)) {
+      return send(res, 200, {
+        ok: false, error: 'invalid',
+        failedLine: { slug, colorId, size, reason: 'unpriced-quantity' }
+      });
+    }
     total += price;
     const variant = variants.find((v) => v && v.colorId === colorId && sizeToken(v.size) === size);
     const firstImage = Array.isArray(product.images) && product.images.length
@@ -170,7 +207,11 @@ module.exports = async function handler(req, res) {
     console.error('[order] place:', e && e.message);
     return send(res, 200, { ok: false, error: 'busy' });
   }
-  if (!result.ok) return send(res, 200, { ok: false, error: result.error || 'busy' });
+  if (!result.ok) {
+    const out = { ok: false, error: result.error || 'busy' };
+    if (result.failedLine) out.failedLine = result.failedLine;
+    return send(res, 200, out);
+  }
   const out = { ok: true, id: result.id };
   if (result.duplicate) out.duplicate = true;
   return send(res, 200, out);

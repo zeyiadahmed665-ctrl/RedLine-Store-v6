@@ -509,6 +509,27 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
 .qty-total strong{color:var(--ink);font-weight:900}
 .stock-line{font-size:13px;font-weight:700;color:#0f7a3d;margin:9px 0 0}
 .stock-line.is-out{color:var(--red)}
+/* Multi-Variant: أكورديون لكل لون وخلية لكل مقاس */
+.multi-acc{border:1.5px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.multi-acc-head{display:flex;align-items:center;gap:10px;width:100%;padding:13px 14px;background:#fff;border:0;cursor:pointer;font:inherit;font-weight:800;color:var(--ink);text-align:start}
+.multi-acc-head svg{margin-inline-start:auto;transition:transform .2s}
+.multi-acc.is-open .multi-acc-head svg{transform:rotate(180deg)}
+.multi-acc-count{background:var(--ink);color:#fff;border-radius:999px;min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;padding:0 7px}
+.multi-cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px;padding:0 12px 12px}
+.multi-cell{border:1.5px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.multi-cell.is-on{border-color:var(--ink)}
+.multi-cell.is-blocked{opacity:.55}
+.multi-cell.is-failed{border-color:var(--red);box-shadow:0 0 0 2px rgba(220,38,38,.25)}
+.multi-cell-size{font-weight:900;font-size:16px}
+.multi-cell-stock{font-size:12px;font-weight:700;color:#0f7a3d}
+.multi-cell-stock.is-out,.multi-cell-stock.is-missing,.multi-cell-stock.is-inactive{color:var(--red)}
+.multi-cell-stock.is-uncounted{color:var(--muted)}
+.multi-stepper{gap:8px}
+.multi-stepper .qty-btn{width:44px;height:44px}
+.multi-cell-price{font-weight:800;min-height:18px}
+.multi-total{display:flex;align-items:center;gap:12px;margin:12px 0;font-weight:700}
+.multi-block .btn{width:100%}
+.multi-block .btn:disabled{opacity:.45;cursor:not-allowed}
 .offer.is-off{opacity:.45;cursor:not-allowed}
 .cart-remove{
   background:none;border:0;color:#a1a1aa;

@@ -339,20 +339,29 @@ async function getProduct(slug) {
 }
 
 /* المخزون العام المعروض للعميل (طلب المالك: Live Stock):
-   لكل variant لون×مقاس العدد المتاح فقط — available رقم لما
-   المخزون محسوب ونشط، وnull لما غير محسوب/غير متتبع (الواجهة
-   ما تعرضش رقم وما تقيّدش، والخادم المرجع النهائي). لا SKU
-   ولا حدود تنبيه ولا أي حقل داخلي بيطلع بره. */
+   لكل variant لون×مقاس العدد المتاح وحالته فقط:
+   state='in' متاح محسوب، 'out' محسوب ونفد (available=0)،
+   'uncounted' موجود لكن غير محسوب/غير متتبع (available=null)،
+   'inactive' تركيبة معطلة. غياب التركيبة من القائمة أصلًا =
+   غير موجودة في بيانات المنتج (الواجهة تميّزها عن غير المحسوبة،
+   ومنتج legacy بلا variants قائمته فارغة فكله غير متتبع).
+   لا SKU ولا حدود تنبيه ولا أي حقل داخلي بيطلع بره. */
 function publicStockOf(product) {
   const variants = product && Array.isArray(product.variants) ? product.variants : [];
-  return variants.map((v) => ({
-    colorId: v.colorId,
-    size: v.size,
-    available: v.active !== false && !v.needsStockCount &&
-      typeof v.stock === 'number' && Number.isFinite(v.stock)
-      ? Math.max(0, Math.floor(v.stock))
-      : null
-  }));
+  return variants.map((v) => {
+    const counted = !v.needsStockCount &&
+      typeof v.stock === 'number' && Number.isFinite(v.stock);
+    const available = counted ? Math.max(0, Math.floor(v.stock)) : null;
+    const state = v.active === false ? 'inactive'
+      : !counted ? 'uncounted'
+      : available > 0 ? 'in' : 'out';
+    return {
+      colorId: v.colorId,
+      size: v.size,
+      available: state === 'inactive' ? null : available,
+      state
+    };
+  });
 }
 
 module.exports = {

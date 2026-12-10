@@ -51,7 +51,7 @@ test('quantity: stock bounds selection; max available boundary exact', () => {
   assert.equal(quantity.maxSelectable(OFFERS5, null), 5);
 });
 
-test('publicStockOf exposes only colorId/size/available; uncounted = null', () => {
+test('publicStockOf exposes only colorId/size/available/state; uncounted = null', () => {
   const out = publicStockOf({
     variants: [
       { colorId: 'black', size: 132, sku: 'SECRET-SKU', stock: 4, lowStockThreshold: 1, active: true, needsStockCount: false },
@@ -60,9 +60,9 @@ test('publicStockOf exposes only colorId/size/available; uncounted = null', () =
     ]
   });
   assert.deepEqual(out, [
-    { colorId: 'black', size: 132, available: 4 },
-    { colorId: 'black', size: 'L', available: null },
-    { colorId: 'white', size: 'L', available: null }
+    { colorId: 'black', size: 132, available: 4, state: 'in' },
+    { colorId: 'black', size: 'L', available: null, state: 'uncounted' },
+    { colorId: 'white', size: 'L', available: null, state: 'inactive' }
   ]);
   assert.ok(!JSON.stringify(out).includes('SECRET-SKU'), 'no SKU leaks publicly');
 });

@@ -315,7 +315,7 @@ test('multi-line insufficient stock reverses earlier line through the ledger', a
     ]
   });
   const r = await domain.placeOrder(adapter, input, OPTS(0));
-  assert.deepEqual(r, { ok: false, error: 'stock' });
+  assert.equal(r.ok, false); assert.equal(r.error, 'stock'); assert.ok(r.failedLine, 'failed combination detail');
   assert.equal(await stockOf(adapter, 32), 5, 'first line restored');
   assert.equal(await stockOf(adapter, 34), 1);
   const movements = await adapter.listMovementsByOperation('idem:multi-line');
