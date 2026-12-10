@@ -6,17 +6,25 @@
      1) تحقق من البيانات (اسم/تليفون/محافظة/عنوان/منتجات)
      2) الأسعار بتتحسب على السيرفر من كتالوج المنتجات (مش من
         اللي جاي من المتصفح) — منعًا للتلاعب
-     3) حماية: أقصى 4 طلبات في الساعة لنفس الرقم + رفض تكرار
-        نفس الطلب خلال 20 دقيقة
-     4) رقم طلب RL-yyMMdd-NNN بعدّاد يومي في القاعدة
+     3) حماية ذرية: idempotencyKey (إعادة نفس الطلب ترجع
+        الأصلي للأبد — فهرس فريد دائم على الطلبات، وفحصه
+        قبل حد المعدل)، أقصى 4 طلبات مسجلة لنفس الرقم في
+        آخر 60 دقيقة متدحرجة (حد شامل)، مطالبة تكرار لنفس
+        الرقم+البنود خلال 20 دقيقة من الإكمال (بعدها إعادة
+        شراء مشروعة بمفتاح مختلف أو من غير مفتاح)
+     4) خصم مخزون شرطي لكل variant محسوب؛ غير المحسوب بيعدّي
+        من غير تتبع، والمحسوب غير الكافي بيرفض بخطأ 'stock'
+     5) رقم طلب RL-yyMMdd-NNN بعدّاد يومي في القاعدة
 
-   الرد: { ok:true, id } أو { ok:false, error:'invalid'|'rate'|'busy' }
+   الرد: { ok:true, id } — وduplicate:true لو رجع طلب أصلي
+         (إعادة idempotency أو تكرار داخل نافذة الـ20د؛
+         الـ handler ما بيفرّقش بينهم في الرد) — أو
+         { ok:false, error:'invalid'|'rate'|'stock'|'busy' }
    ========================================================= */
 const { getDb } = require('./db');
 const { loadProducts } = require('./store');
+const { sizeToken } = require('./variant-normalize');
 
-const MAX_PER_HOUR = 4;
-const DUPLICATE_WINDOW_MIN = 20;
 
 function normPhone(v) {
   let d = String(v || '').replace(/[^\d]/g, '');
@@ -46,21 +54,13 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-/* تاريخ النهارده بتوقيت القاهرة كـ yyMMdd */
-function cairoDayKey() {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Africa/Cairo', year: '2-digit', month: '2-digit', day: '2-digit'
-  }).formatToParts(new Date());
-  const g = (t) => (parts.find((p) => p.type === t) || {}).value || '00';
-  return g('year') + g('month') + g('day');
-}
-
-/* سعر الخط على السيرفر: نفس قاعدة الموقع — عرض بنفس الكمية، وإلا سعر القطعة */
+/* سعر الخط على السيرفر: عرض بنفس الكمية بالظبط فقط.
+   لو مفيش عرض مطابق بنرجع 0 والطلب بيترفض (مفيش رجوع لسعر القطعة الواحدة) */
 function linePrice(product, qty) {
-  const offers = Array.isArray(product.offers) ? product.offers : [];
+  const offers = Array.isArray(product && product.offers) ? product.offers : [];
   const exact = offers.find((o) => Number(o.qty) === Number(qty));
-  if (exact) return Number(exact.price);
-  return offers.length ? Number(offers[0].price) : 0;
+  const price = exact ? Number(exact.price) : 0;
+  return price > 0 ? price : 0;
 }
 
 module.exports = async function handler(req, res) {
@@ -84,7 +84,10 @@ module.exports = async function handler(req, res) {
   const govLabel = String(body.governorateLabel || gov).trim();
   const address = String(body.address || '').trim();
   const notes = String(body.notes || '').trim().slice(0, 500);
-  const itemsIn = Array.isArray(body.items) ? body.items.slice(0, 20) : [];
+  const itemsIn = Array.isArray(body.items) ? body.items : [];
+  // حد صريح: أكتر من 20 بند يترفض كله بدل قصّ صامت يغيّر
+  // الإجمالي والمخزون من غير إعلان.
+  if (itemsIn.length > 20) return send(res, 200, { ok: false, error: 'invalid' });
 
   if (!(name.length >= 3) || !/[^\d\s]/.test(name)) return send(res, 200, { ok: false, error: 'invalid' });
   if (!/^01[0125]\d{8}$/.test(phone)) return send(res, 200, { ok: false, error: 'invalid' });
@@ -100,70 +103,78 @@ module.exports = async function handler(req, res) {
   for (const it of itemsIn) {
     const slug = String((it && it.slug) || '').trim();
     const qty = Math.round(Number(it && it.qty));
-    const size = Math.round(Number(it && it.size));
+    const size = sizeToken(it && it.size);
+    const colorId = String((it && it.colorId) || '').trim().slice(0, 60);
     const product = bySlug.get(slug);
-    if (!product || !(qty >= 1 && qty <= 10) || !(size > 0)) return send(res, 200, { ok: false, error: 'invalid' });
+    if (!product || !(qty >= 1 && qty <= 10) || size === null) return send(res, 200, { ok: false, error: 'invalid' });
+
+    // لا نثق في الاسم أو اللون المرسل من المتصفح: نتحقق من ID والمقاس
+    // مقابل كتالوج المنتج المحفوظ على السيرفر.
+    const color = (Array.isArray(product.colors) ? product.colors : [])
+      .find((c) => c && String(c.id || '') === colorId);
+    const sizeExists = Array.isArray(product.sizes) &&
+      product.sizes.some((s) => sizeToken(s) === size);
+    if (!color || !sizeExists) return send(res, 200, { ok: false, error: 'invalid' });
+
+    // لو المنتج يستخدم Variants صريحة، لازم التركيبة نفسها تكون موجودة ومفعّلة.
+    const variants = Array.isArray(product.variants) ? product.variants : [];
+    if (variants.length) {
+      const variant = variants.find((v) => v && v.colorId === colorId && sizeToken(v.size) === size);
+      if (!variant || variant.active === false) return send(res, 200, { ok: false, error: 'invalid' });
+    }
     const price = linePrice(product, qty);
     if (!(price > 0)) return send(res, 200, { ok: false, error: 'invalid' });
     total += price;
+    const variant = variants.find((v) => v && v.colorId === colorId && sizeToken(v.size) === size);
+    const firstImage = Array.isArray(product.images) && product.images.length
+      ? String(product.images[0]) : '';
+    const mediaMatch = firstImage.match(/^\/api\/media\/([A-Za-z0-9_-]{8,64})$/);
     items.push({
+      productId: product.id || null,
       slug,
       title: product.title,
-      color: String(it.color || '').slice(0, 60),
+      colorId,
+      color: String(color.name || '').slice(0, 60),
       size,
+      sku: variant && variant.sku ? String(variant.sku) : '',
       qty,
-      price
+      linePrice: price,
+      imageMediaId: mediaMatch ? mediaMatch[1] : null,
+      imageUrl: firstImage
     });
   }
 
-  const itemsKey = items.map((i) => [i.slug, i.color, i.size, i.qty].join('|')).sort().join(' ~ ');
+  const itemsKey = items.map((i) => [i.slug, i.colorId, i.size, i.qty].join('|')).sort().join(' ~ ');
 
-  /* ── حماية من السبام والتكرار ── */
-  const now = new Date();
+  const idempotencyKey = String(
+    body.idempotencyKey || (req.headers && req.headers['x-idempotency-key']) || ''
+  ).trim().slice(0, 128) || null;
+
+  let result;
   try {
-    const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
-    const recent = await db.countOrdersByPhone(phone, hourAgo);
-    if (recent >= MAX_PER_HOUR) return send(res, 200, { ok: false, error: 'rate' });
-
-    const windowStart = new Date(now.getTime() - DUPLICATE_WINDOW_MIN * 60 * 1000);
-    const dup = await db.findDuplicateOrder(phone, itemsKey, windowStart);
-    if (dup && dup.orderId) return send(res, 200, { ok: true, id: dup.orderId, duplicate: true });
+    result = await db.placeOrder({
+      name: name.slice(0, 120),
+      phone,
+      governorate: gov,
+      governorateLabel: govLabel.slice(0, 60),
+      address: address.slice(0, 300),
+      notes,
+      items,
+      itemsKey,
+      idempotencyKey,
+      lang: body.lang === 'en' ? 'en' : 'ar',
+      pageUrl: String(body.url || '').slice(0, 300),
+      at: new Date()
+    });
   } catch (e) {
-    console.error('[order] guards:', e && e.message);
+    console.error('[order] place:', e && e.message);
     return send(res, 200, { ok: false, error: 'busy' });
   }
-
-  /* ── رقم الطلب والتسجيل ── */
-  let orderId = '';
-  let inserted = false;
-  for (let attempt = 0; attempt < 3 && !inserted; attempt++) {
-    const seq = await db.nextOrderSeq(cairoDayKey());
-    orderId = 'RL-' + cairoDayKey() + '-' + String(seq).padStart(3, '0');
-    try {
-      await db.insertOrder({
-        orderId,
-        at: now,
-        name: name.slice(0, 120),
-        phone,
-        governorate: gov,
-        governorateLabel: govLabel.slice(0, 60),
-        address: address.slice(0, 300),
-        notes,
-        items,
-        itemsKey,
-        total,
-        lang: body.lang === 'en' ? 'en' : 'ar',
-        pageUrl: String(body.url || '').slice(0, 300)
-      });
-      inserted = true;
-    } catch (e) {
-      if (!(e && e.code === 11000)) {
-        console.error('[order] insert:', e && e.message);
-        return send(res, 200, { ok: false, error: 'busy' });
-      }
-    }
-  }
-  if (!inserted) return send(res, 200, { ok: false, error: 'busy' });
-
-  return send(res, 200, { ok: true, id: orderId });
+  if (!result.ok) return send(res, 200, { ok: false, error: result.error || 'busy' });
+  const out = { ok: true, id: result.id };
+  if (result.duplicate) out.duplicate = true;
+  return send(res, 200, out);
 };
+
+// للاختبارات فقط — مفيش تأثير على الـ handler
+module.exports.linePrice = linePrice;

@@ -104,7 +104,7 @@ export function SizesBlock({ hasChart }) {
       </div>
       <div className="sizes" id="sizes">
         {product.sizes.map((s) => (
-          <button type="button" key={s} className={'size' + (sel.size === Number(s) ? ' is-on' : '')} data-size={s} onClick={() => setSize(s)}>{s}</button>
+          <button type="button" key={s} className={'size' + (String(sel.size) === String(s) ? ' is-on' : '')} data-size={s} onClick={() => setSize(s)}>{s}</button>
         ))}
       </div>
       <label className="size-select">

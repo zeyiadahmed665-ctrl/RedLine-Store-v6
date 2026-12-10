@@ -30,9 +30,9 @@ export default function StoreProvider({ data, children }) {
   const priceFor = useCallback((slug, qty) => {
     const p = productBySlug(slug);
     if (!p) return 0;
+    // نفس قاعدة السيرفر: عرض بنفس الكمية بالظبط، وإلا 0 (مفيش رجوع لسعر القطعة)
     const hit = p.offers.find((o) => Number(o.qty) === Number(qty));
-    if (hit) return Number(hit.price);
-    return Number(p.offers[0] && p.offers[0].price) || 0;
+    return hit && Number(hit.price) > 0 ? Number(hit.price) : 0;
   }, [productBySlug]);
 
   /* ---------- الصفحة الحالية ---------- */
@@ -62,7 +62,8 @@ export default function StoreProvider({ data, children }) {
   });
   const setQty = (qty) => setSel((s) => ({ ...s, qty: Number(qty) }));
   const setColor = (id, name) => setSel((s) => ({ ...s, color: id, colorName: name }));
-  const setSize = (size) => setSel((s) => ({ ...s, size: Number(size) }));
+  const sizeTokenOf = (size) => (/^\d+$/.test(String(size).trim()) ? Number(size) : String(size).trim().toUpperCase());
+  const setSize = (size) => setSel((s) => ({ ...s, size: sizeTokenOf(size) }));
 
   /* ---------- السلة (محفوظة في localStorage) ---------- */
   const [cart, setCart] = useState([]);
@@ -97,7 +98,7 @@ export default function StoreProvider({ data, children }) {
     if (!sel.color) { showToast(T('toast.pickColor')); return false; }
     if (!sel.size) { showToast(T('toast.pickSize')); return false; }
     if (!product) return false;
-    const idx = cart.findIndex((l) => l.slug === slug && l.color === sel.color && Number(l.size) === Number(sel.size));
+    const idx = cart.findIndex((l) => l.slug === slug && l.color === sel.color && String(l.size) === String(sel.size));
     const maxQty = maxQtyOf(slug);
     if (idx > -1) {
       const next = Number(cart[idx].qty) + Number(sel.qty);
@@ -107,7 +108,7 @@ export default function StoreProvider({ data, children }) {
     } else {
       setCart([...cart, {
         slug, title: product.title, color: sel.color, colorName: sel.colorName,
-        size: Number(sel.size), qty: Number(sel.qty)
+        size: sel.size, qty: Number(sel.qty)
       }]);
     }
     showToast(T('toast.added'));
@@ -136,7 +137,7 @@ export default function StoreProvider({ data, children }) {
     if (pageType !== 'product' || !sel.color || !sel.size) return [];
     return [{
       slug, title: product ? product.title : '', color: sel.color, colorName: sel.colorName,
-      size: Number(sel.size), qty: Number(sel.qty)
+      size: sel.size, qty: Number(sel.qty)
     }];
   };
 

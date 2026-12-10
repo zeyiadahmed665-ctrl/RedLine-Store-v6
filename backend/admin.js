@@ -9,14 +9,13 @@
 const ADMIN_SLUG = 'rl-ops-7k2x9';
 const { renderLogin, renderPanel } = require('./admin-render');
 const auth = require('./admin-auth');
-const pstore = require('./products-store');
-const { STORE, slugify, normalizeFallback, parseSizes, loadStore } = require('./store');
+const { STORE, slugify, normalizeFallback, loadStore } = require('./store');
 const db = require('./db');
+const { normalizeVariants, sizeToken } = require('./variant-normalize');
 
 /* القيم الافتراضية للمتجر: بتتملّي بيها حقول المنتج الناقصة في اللوحة،
    عشان الحفظ ميمسحش السعر ولا المقاسات ولا الألوان */
 const DEFAULTS = STORE.defaults || {};
-const DEFAULT_SIZES = parseSizes(DEFAULTS.sizes || []);
 const DEFAULT_COLORS = Array.isArray(DEFAULTS.colors) ? DEFAULTS.colors : [];
 
 function firstOfferPrice(offers) {
@@ -34,9 +33,8 @@ function withEffectiveDefaults(p) {
     const fp = firstOfferPrice(out.offers);
     if (fp > 0) out.price = fp;
   }
-  if (!(Array.isArray(out.sizes) && out.sizes.length) && DEFAULT_SIZES.length) {
-    out.sizes = DEFAULT_SIZES.slice();
-  }
+  /* المقاسات الفاضية بتفضل فاضية: مفيش استبدال صامت بـ 32-44،
+     والحفظ هيطلب مقاسات صريحة بخطأ واضح. */
   if (!(Array.isArray(out.colors) && out.colors.length) && DEFAULT_COLORS.length) {
     out.colors = DEFAULT_COLORS.map((c) => ({ ...c }));
   }
@@ -118,12 +116,18 @@ function hex(v) {
 function normalizeList(list) {
   const used = new Set();
   const out = [];
+  const errors = [];
   for (const raw of (Array.isArray(list) ? list.slice(0, MAX_PRODUCTS) : [])) {
     if (!raw || typeof raw !== 'object') continue;
     const title = str(raw.title, 120);
     // ممنوع نرمي منتج عنده عروض سليمة حتى لو الـ price ناقص — ناخده من أول عرض
     const price = Math.round(num(raw.price)) || firstOfferPrice(raw.offers);
-    if (!title || !(price > 0)) continue;
+    if (!title) continue;
+    if (!(price > 0)) {
+      errors.push('Product "' + title + '": a valid explicit price is required; ' +
+        'no default price is applied. Set the price, then save again.');
+      continue;
+    }
 
     let slug = slugify(str(raw.slug, 60)) || slugify(title) || 'product';
     let base = slug;
@@ -141,25 +145,81 @@ function normalizeList(list) {
     if (Array.isArray(raw.offers)) raw.offers.forEach((o) => o && pushOffer(o.qty, o.price));
     offers.sort((a, b) => a.qty - b.qty);
 
+    /* المقاسات بتتوحّد بقاعدة sizeToken الموحدة: الرقم الصحيح
+       1..99 أو المقاس الحرفي القياسي (M/L/XL...) — عشان المقاسات
+       الحرفية المخزّنة على منتجات موجودة متسقطش بصمت وتتبدل
+       بالمقاسات الافتراضية. القيم المشوهة بتتسقط، ولو مفيش ولا
+       مقاس سليم بنرجع للافتراضية تحت (effectiveSizes). */
     const sizes = [];
+    const invalidSizes = [];
     (Array.isArray(raw.sizes) ? raw.sizes : []).forEach((s) => {
-      const n2 = Math.round(num(s));
-      if (n2 > 0 && n2 < 100 && sizes.indexOf(n2) === -1) sizes.push(n2);
+      const t = sizeToken(s);
+      if (t === null) invalidSizes.push(String(s));
+      else if (sizes.indexOf(t) === -1) sizes.push(t);
     });
+    if (invalidSizes.length) {
+      errors.push('Product "' + title + '" (' + slug + '): invalid size(s) ' +
+        invalidSizes.join(', ') + '. Use numeric sizes (e.g. 32, 100, 132) ' +
+        'or letter sizes (S, M, L, XL, 2XL), then save again.');
+    }
+    if (!sizes.length) {
+      errors.push('Product "' + title + '" (' + slug + '): at least one valid size ' +
+        'is required; empty sizes are not replaced with defaults. ' +
+        'Add sizes, then save again.');
+    }
 
-    const colors = [];
+    /* مُعرّفات الألوان: الموجود بيتحفظ زي ما هو بالظبط — من غير slugify ولا
+       إعادة كتابة — عشان ارتباط المتغيرات بالألوان ميتكسرش. التوليد بيحصل
+       بس للون ملوش ID، وبنفس قواعد السيرفر (slugify للاسم). */
+    const colorEntries = [];
     (Array.isArray(raw.colors) ? raw.colors : []).forEach((c) => {
       if (!c) return;
       const name = str(c.name, 30);
       if (!name) return;
-      colors.push({ id: slugify(name) || 'c' + (colors.length + 1), name: name, hex: hex(c.hex) });
+      // تحقق من النوع والطول: الـ ID لازم يكون نص، وبيتنضف ويتقص عند 60 حرف
+      const existingId = typeof c.id === 'string' ? str(c.id, 60) : '';
+      colorEntries.push({ name, hex: hex(c.hex), existingId });
     });
+
+    // مرّة أولى: تسجيل كل الـ IDs الموجودة كما هي، واكتشاف أي تكرار بينها.
+    // الـ ID الموجود عمره ما يتغيّر ولا ياخد لاحقة — التكرار خطأ وبس.
+    const usedColorIds = new Set();
+    for (const entry of colorEntries) {
+      if (!entry.existingId) continue;
+      if (usedColorIds.has(entry.existingId)) {
+        errors.push('Product "' + (title || slug) + '" (' + slug + '): duplicate color ID "' + entry.existingId +
+          '" is used by more than one color. Give each color a unique ID, or remove the ID from one of them so a new one can be generated, then save again.');
+      } else {
+        usedColorIds.add(entry.existingId);
+      }
+    }
+
+    // مرّة تانية: الموجود بيعدّي زي ما هو، والمفقود بيتولّد من الاسم مع
+    // تجنّب أي تعارض مع الموجود أو المولّد قبله (لاحقة -2، -3...)
+    const colors = colorEntries.map((entry, idx) => {
+      if (entry.existingId) return { id: entry.existingId, name: entry.name, hex: entry.hex };
+      const baseId = slugify(entry.name) || 'c' + (idx + 1);
+      let id = baseId;
+      let suffix = 2;
+      while (usedColorIds.has(id)) id = baseId + '-' + suffix++;
+      usedColorIds.add(id);
+      return { id, name: entry.name, hex: entry.hex };
+    });
+
+    // المقاسات الفعلية هي مقاسات المنتج الصريحة فقط؛ الفاضية/غير
+    // الصالحة خطأ حفظ صريح فوق، مش افتراضي صامت.
+    const effectiveSizes = sizes;
+    const vres = normalizeVariants(raw.variants, colors, effectiveSizes, { strict: true });
+    for (const e of vres.errors) {
+      errors.push('Product "' + (title || slug) + '" (' + slug + '): ' + e);
+    }
+    const variants = vres.variants;
 
     const images = [];
     (Array.isArray(raw.images) ? raw.images : []).forEach((src) => {
       const s = String(src || '').trim();
       if (!s || s.length > 500) return;
-      if (!/^(https?:\/\/|\/assets\/|\/uploads\/|assets\/)/i.test(s)) return;
+      if (!/^(https?:\/\/|\/assets\/|\/uploads\/|\/api\/media\/|assets\/)/i.test(s)) return;
       if (images.indexOf(s) === -1) images.push(s);
     });
 
@@ -173,39 +233,95 @@ function normalizeList(list) {
       descriptionEn: str(raw.descriptionEn, 1200),
       price: price,
       offers: offers,
-      sizes: sizes.length ? sizes : (STORE.defaults && STORE.defaults.sizes) || [],
+      sizes: effectiveSizes,
       colors: colors,
+      variants: variants,
       images: images,
-      active: raw.active !== false
+      active: raw.active !== false,
+      /* undefined = اللوحة ما بعتتش تصنيف، فيتحافظ على المخزّن */
+      categoryId: raw.categoryId === undefined ? undefined : (raw.categoryId || null),
+      typeId: raw.typeId === undefined ? undefined : (raw.typeId || null)
     });
   }
-  return out;
+  return { list: out, errors };
 }
 
 /* المنتجات اللي بتظهر في اللوحة: المحفوظة، وإلا النسخة المدمجة */
 async function currentProducts() {
+  const state = await currentCatalogState();
+  return state.products;
+}
+
+/* حالة الكتالوج كاملة مع إصدارها التفاؤلي: الإصدار من
+   catalog_meta (0 لو لسه مفيش حفظ)، والمنتجات معاد تجميعها
+   من products + variants. من غير قاعدة بيانات بنعرض المدمج
+   للقراءة بس والإصدار null. */
+async function currentCatalogState() {
   let list = BUNDLED;
-  try {
-    const raw = await pstore.readProductsRaw();
-    if (raw && raw.length) list = raw;
-  } catch (e) {
-    console.error('[admin] read failed:', e && e.message);
+  let version = null;
+  let supported = false;
+  if (db.dbConfigured()) {
+    try {
+      const d = await db.getDb();
+      if (d) {
+        const raw = await d.readCatalog();
+        if (raw.list && raw.list.length) list = raw.list;
+        version = raw.version;
+        supported = true;
+      }
+    } catch (e) {
+      console.error('[admin] read failed:', e && e.message);
+    }
   }
   /* كمّل الحقول الناقصة من العروض والافتراضيات قبل ما تتعرض في اللوحة */
-  return list.map(withEffectiveDefaults);
+  return { products: list.map(withEffectiveDefaults), catalogVersion: version, concurrencySupported: supported };
 }
 
 /* إعدادات المتجر الحالية، ومنها اختيارات البانر */
 async function currentStoreSettings() {
-  try {
-    return await loadStore();
-  } catch (e) {
-    console.error('[admin] settings read failed:', e && e.message);
-    return STORE;
-  }
+  const state = await currentSettingsState();
+  return state.settings;
 }
 
+/* الإعدادات مع إصدارها: القيمة المدمجة بالافتراضيات زي
+   currentStoreSettings بالظبط، والإصدار من مستند الإعدادات
+   نفسه (null بره وضع قاعدة البيانات). */
+async function currentSettingsState() {
+  let settings;
+  try {
+    settings = await loadStore();
+  } catch (e) {
+    console.error('[admin] settings read failed:', e && e.message);
+    settings = STORE;
+  }
+  let version = null;
+  if (db.dbConfigured()) {
+    try {
+      const d = await db.getDb();
+      if (d && typeof d.readSettingsState === 'function') {
+        const raw = await d.readSettingsState();
+        version = raw.version;
+      }
+    } catch (e) {
+      console.error('[admin] settings state read failed:', e && e.message);
+    }
+  }
+  return { settings, settingsVersion: version };
+}
+
+function validVersion(v) {
+  return Number.isInteger(v) && v >= 0 ? v : null;
+}
+
+const CONFLICT_MESSAGE = 'The catalog changed in another session after this panel was loaded. ' +
+  'Nothing from this save was written over it. Reload the panel, review the current data, and save again.';
+
 /* ───────────── عرض/تصدير الطلبات ───────────── */
+
+/* حالات الطلب الوحيدة في النظام كله — مفيش غير التلاتة دول:
+   pending = لم يتم الاستلام، received = تم الاستلام،
+   returned = مرتجع. */
+const ORDER_STATUSES = ['pending', 'received', 'returned'];
 
 function orderJson(o) {
   return {
@@ -217,12 +333,26 @@ function orderJson(o) {
     address: o.address,
     notes: o.notes || '',
     items: Array.isArray(o.items) ? o.items : [],
-    total: o.total
+    total: o.total,
+    /* الطلبات القديمة معندهاش حقل status مخزّن: بنعرضها pending
+       كقيمة عرض افتراضية بس — المستند المخزّن نفسه مش بيتعدّل
+       ولا بيُعاد كتابته، والحالة الحقيقية بتتكتب بس لما الأدمن
+       يغيّر حالة الطلب ده فعليًا من اللوحة. */
+    status: o.status || 'pending',
+    receivedAt: o.receivedAt || null,
+    stockState: o.stockState || null
   };
 }
 
 function csvCell(v) {
-  const s = String(v == null ? '' : v);
+  let s = String(v == null ? '' : v);
+  /* حماية من حقن صيغ جداول البيانات (CSV formula injection):
+     حقول العميل (الاسم/العنوان/الملاحظات) بتيجي من نموذج طلب
+     عام، ولو قيمة نصية بدأت بـ = أو + أو - أو @ (بعد مسافات
+     محتملة) بتتحول لصيغة حية لما الأدمن يفتح التصدير في
+     Excel/Sheets. بنسبقها بـ ' عشان تتقرا كنص حرفي زي ما هي.
+     القيم الرقمية الحقيقية (الإجمالي/العدد) مش بتتلمس. */
+  if (typeof v === 'string' && /^\s*[=+\-@\t\r]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }
 
@@ -237,17 +367,18 @@ function fmtDate(d) {
 }
 
 function ordersCsv(orders) {
-  const head = ['رقم الطلب', 'التاريخ', 'الاسم', 'التليفون', 'المحافظة', 'العنوان', 'المنتجات', 'العدد', 'الإجمالي (ج.م)', 'ملاحظات'];
+  const head = ['رقم الطلب', 'التاريخ', 'الاسم', 'التليفون', 'المحافظة', 'العنوان', 'المنتجات', 'العدد', 'الإجمالي (ج.م)', 'ملاحظات', 'الحالة', 'تاريخ الاستلام'];
   const lines = [head.map(csvCell).join(',')];
   for (const o of orders) {
     const items = (Array.isArray(o.items) ? o.items : [])
-      .map((i) => `${i.title} - مقاس ${i.size} - ${i.color} - عدد ${i.qty} - ${i.price} ج.م`)
+      .map((i) => `${i.title} - مقاس ${i.size} - ${i.color} - عدد ${i.qty} - ${i.linePrice !== undefined ? i.linePrice : i.price} ج.م`)
       .join(' + ');
     const qty = (Array.isArray(o.items) ? o.items : []).reduce((a, i) => a + (Number(i.qty) || 0), 0);
     lines.push([
       o.orderId, fmtDate(o.at), o.name, o.phone,
       o.governorateLabel || o.governorate, o.address,
-      items, qty, o.total, o.notes || ''
+      items, qty, o.total, o.notes || '',
+      o.status || 'pending', o.receivedAt ? fmtDate(o.receivedAt) : ''
     ].map(csvCell).join(','));
   }
   return lines.join('\r\n');
@@ -268,13 +399,27 @@ module.exports = async function handler(req, res) {
   /* ---------- API ---------- */
   if (action === 'state') {
     if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
-    const settings = await currentStoreSettings();
+    const catalogState = await currentCatalogState();
+    const settingsState = await currentSettingsState();
+    const settings = settingsState.settings;
+    let taxonomy = { categories: [], clothingTypes: [] };
+    if (db.dbConfigured()) {
+      try {
+        const d = await db.getDb();
+        if (d) taxonomy = await d.readTaxonomy();
+      } catch (e) { console.error('[admin] taxonomy:', e && e.message); }
+    }
     return sendJson(res, 200, {
       ok: true,
-      products: await currentProducts(),
+      products: catalogState.products,
       heroProductSlugs: Array.isArray(settings.heroProductSlugs) ? settings.heroProductSlugs : [],
-      storage: pstore.storageMode(),
-      ordersDb: db.dbConfigured()
+      catalogVersion: catalogState.catalogVersion,
+      settingsVersion: settingsState.settingsVersion,
+      concurrency: catalogState.concurrencySupported ? 'optimistic' : 'unsupported',
+      storage: db.dbConfigured() ? 'mongodb' : 'none',
+      ordersDb: db.dbConfigured(),
+      categories: taxonomy.categories,
+      clothingTypes: taxonomy.clothingTypes
     });
   }
 
@@ -290,6 +435,90 @@ module.exports = async function handler(req, res) {
       console.error('[admin] orders:', e && e.message);
       return sendJson(res, 500, { ok: false, error: 'db' });
     }
+  }
+
+  /* ---------- تغيير حالة طلب ---------- */
+  if (action === 'order-status' && req.method === 'POST') {
+    if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
+    if (!db.dbConfigured()) return sendJson(res, 400, { ok: false, error: 'no-db' });
+    const raw = await readBody(req);
+    const body = parseBody(raw, req);
+    const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
+    const status = typeof body.status === 'string' ? body.status.trim() : '';
+    if (!orderId || ORDER_STATUSES.indexOf(status) === -1) {
+      return sendJson(res, 400, {
+        ok: false, error: 'invalid',
+        message: 'orderId is required and status must be one of: pending, received, returned.'
+      });
+    }
+    try {
+      const d = await db.getDb();
+      if (!d || typeof d.transitionOrder !== 'function') {
+        return sendJson(res, 500, { ok: false, error: 'db' });
+      }
+      const r = await d.transitionOrder(orderId, status, 'admin');
+      if (!r.ok && r.error === 'not-found') {
+        return sendJson(res, 404, { ok: false, error: 'not-found', message: 'Order not found.' });
+      }
+      if (!r.ok && r.error === 'stock') {
+        return sendJson(res, 409, {
+          ok: false, error: 'stock',
+          message: 'Not enough counted stock to move this order out of returned. Nothing was changed.'
+        });
+      }
+      if (!r.ok) {
+        return sendJson(res, 409, { ok: false, error: r.error || 'conflict', message: CONFLICT_MESSAGE });
+      }
+      return sendJson(res, 200, { ok: true, orderId, status });
+    } catch (e) {
+      console.error('[admin] order-status:', e && e.message);
+      return sendJson(res, 500, { ok: false, error: 'db' });
+    }
+  }
+
+  /* ---------- تقارير الخادم (received بس لصافي المبيعات) ---------- */
+  if (action === 'reports') {
+    if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
+    if (!db.dbConfigured()) return sendJson(res, 200, { ok: true, db: false, reports: null });
+    try {
+      const d = await db.getDb();
+      const days = Math.min(90, Math.max(1, parseInt(q.days, 10) || 30));
+      const reports = d ? await d.reports({ days }) : null;
+      return sendJson(res, 200, { ok: true, db: true, reports });
+    } catch (e) {
+      console.error('[admin] reports:', e && e.message);
+      return sendJson(res, 500, { ok: false, error: 'db' });
+    }
+  }
+
+  /* ---------- الأقسام وأنواع الملابس ---------- */
+  if (action === 'taxonomy') {
+    if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
+    if (!db.dbConfigured()) {
+      return sendJson(res, 200, { ok: true, db: false, categories: [], clothingTypes: [] });
+    }
+    try {
+      const d = await db.getDb();
+      const taxonomy = d ? await d.readTaxonomy() : { categories: [], clothingTypes: [] };
+      return sendJson(res, 200, { ok: true, db: true, ...taxonomy });
+    } catch (e) {
+      console.error('[admin] taxonomy:', e && e.message);
+      return sendJson(res, 500, { ok: false, error: 'db' });
+    }
+  }
+
+  if (action === 'taxonomy-save' && req.method === 'POST') {
+    if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
+    /* Phase 1 safety freeze: taxonomy has no UI consumer and the old
+       save/delete path was neither validated nor concurrency-safe.
+       Reads above remain available; editing fails explicitly before
+       parsing a payload, opening the DB, or writing/deleting records. */
+    return sendJson(res, 503, {
+      ok: false,
+      error: 'taxonomy-unavailable',
+      message: 'Taxonomy editing is temporarily unavailable until a validated, ' +
+        'concurrency-safe implementation and UI are available.'
+    });
   }
 
   if (action === 'orders.csv') {
@@ -323,37 +552,95 @@ module.exports = async function handler(req, res) {
       return sendHtml(res, 429, renderLogin({ error: 'محاولات كتير. استنى ربع ساعة وجرب تاني.' }));
     }
     if (!auth.checkPassword(body.password)) {
+      auth.recordFailedLogin(auth.clientIp(req));
       if (isApi) return sendJson(res, 401, { ok: false, error: 'password' });
       return sendHtml(res, 401, renderLogin({ error: 'كلمة السر غلط' }));
     }
+    auth.clearFailedLogins(auth.clientIp(req));
     if (isApi) return sendJson(res, 200, { ok: true }, auth.makeCookie());
     return redirect(res, '/' + ADMIN_SLUG, auth.makeCookie());
   }
 
+  /* تسجيل الخروج POST بس: رابط GET خارجي مايقدرش يخرج الأدمن
+     (الكوكي SameSite=Lax بيتبعت مع التنقل العلوي). العميلان
+     (اللوحة القديمة وReact) بيستخدموا POST أصلًا. */
   if (action === 'logout') {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method' });
     if (isApi) return sendJson(res, 200, { ok: true }, auth.clearCookie());
     return redirect(res, '/' + ADMIN_SLUG, auth.clearCookie());
   }
 
   if (action === 'save' && req.method === 'POST') {
     if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
-    if (pstore.storageMode() === 'local' && process.env.VERCEL) {
+    if (!db.dbConfigured()) {
+      /* مفيش Blob/ملف محلي بعد إعادة التصميم: الحفظ محتاج قاعدة */
       return sendJson(res, 500, { ok: false, error: 'storage' });
     }
     const raw = await readBody(req);
     const body = parseBody(raw, req);
-    const list = normalizeList(body.products);
+    const normalized = normalizeList(body.products);
+    if (normalized.errors.length) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'variants',
+        message: 'Validation failed — nothing was saved. Each line below names the product and the exact variant to fix: ' +
+          'open that product in the editor, fix the value or delete that variant, then save again. ' +
+          normalized.errors.join(' '),
+        details: normalized.errors
+      });
+    }
+    const list = normalized.list;
     if (!list.length) return sendJson(res, 400, { ok: false, error: 'empty' });
 
-    const heroWasSent = Array.isArray(body.heroProductSlugs);
-    if (heroWasSent && !db.dbConfigured()) {
-      return sendJson(res, 500, { ok: false, error: 'settings-storage' });
+    /* حماية التزامن التفاؤلي (وضع قاعدة البيانات بس): الحفظ
+       لازم يحمل إصدار الكتالوج اللي اللوحة اتحمّلت بيه، وإصدار
+       الإعدادات لو البانر جاي معاه. غياب الإصدار أو قدمه =
+       تعارض صريح 409 من غير أي كتابة — مفيش تجاوز صامت. */
+    const expectedCatalogVersion = validVersion(body.catalogVersion);
+    const expectedSettingsVersion = validVersion(body.settingsVersion);
+    if (expectedCatalogVersion === null ||
+        (Array.isArray(body.heroProductSlugs) && expectedSettingsVersion === null)) {
+      return sendJson(res, 409, {
+        ok: false,
+        error: 'conflict',
+        message: CONFLICT_MESSAGE
+      });
     }
 
-    try {
-      await pstore.writeProductsRaw(list);
+    const heroWriteNeeded = Array.isArray(body.heroProductSlugs);
 
-      if (heroWasSent) {
+    try {
+      let newCatalogVersion = expectedCatalogVersion;
+      let newSettingsVersion = expectedSettingsVersion;
+
+      {
+        /* فحص الإصدار (catalog_meta CAS) قبل أي كتابة: تعارض =
+           صفر كتابات. الـ diff نفسه في طبقة البيانات. */
+        const d0 = await db.getDb();
+        if (!d0) return sendJson(res, 500, { ok: false, error: 'storage' });
+        let wr;
+        try {
+          wr = await d0.saveCatalog(list, { expectedVersion: expectedCatalogVersion });
+        } catch (e) {
+          if (e && e.code === 'sku-duplicate') {
+            return sendJson(res, 400, { ok: false, error: 'variants', message: e.message });
+          }
+          throw e;
+        }
+        if (!wr.ok) {
+          if (wr.conflict) {
+            return sendJson(res, 409, {
+              ok: false,
+              error: 'conflict',
+              message: CONFLICT_MESSAGE
+            });
+          }
+          return sendJson(res, 500, { ok: false, error: 'storage' });
+        }
+        newCatalogVersion = wr.version;
+      }
+
+      if (heroWriteNeeded) {
         const settings = await currentStoreSettings();
         const availableSlugs = new Set(list.map((p) => p.slug));
         const heroProductSlugs = [...new Set(
@@ -367,10 +654,35 @@ module.exports = async function handler(req, res) {
         if (!d || typeof d.writeSettings !== 'function') {
           return sendJson(res, 500, { ok: false, error: 'settings-storage' });
         }
-        await d.writeSettings({ ...settings, heroProductSlugs });
+        if (typeof d.writeSettingsIfVersion === 'function') {
+          const sw = await d.writeSettingsIfVersion({ ...settings, heroProductSlugs }, expectedSettingsVersion);
+          if (!sw.ok) {
+            if (sw.conflict) {
+              /* المنتجات اتحفظت فعليًا (وإصدارها اتقدّم)، بس
+                 اختيار البانر ده ما اتكتبش فوق اختيار أحدث —
+                 بنقول ده صراحة بدل ما ندّعي فشل أو نجاح كامل. */
+              return sendJson(res, 409, {
+                ok: false,
+                error: 'conflict',
+                message: 'Your products were saved, but the hero selection changed in another session and was not overwritten. ' +
+                  'Reload the panel and save the hero selection again.',
+                catalogVersion: newCatalogVersion
+              });
+            }
+            return sendJson(res, 500, { ok: false, error: 'settings-storage' });
+          }
+          newSettingsVersion = sw.version;
+        } else {
+          await d.writeSettings({ ...settings, heroProductSlugs });
+        }
       }
 
-      return sendJson(res, 200, { ok: true, products: list });
+      return sendJson(res, 200, {
+        ok: true,
+        products: list,
+        catalogVersion: newCatalogVersion,
+        settingsVersion: newSettingsVersion
+      });
     } catch (e) {
       console.error('[admin] save failed:', e && e.message);
       return sendJson(res, 500, { ok: false, error: 'storage' });
@@ -386,11 +698,24 @@ module.exports = async function handler(req, res) {
     if (!m) return sendJson(res, 400, { ok: false, error: 'format' });
     const buf = Buffer.from(m[2], 'base64');
     if (!buf.length || buf.length > MAX_IMAGE_BYTES) return sendJson(res, 400, { ok: false, error: 'size' });
+    /* البايتات الفعلية لازم تطابق نوع الصورة المعلن (magic
+       bytes) — النوع المعلن لوحده مش دليل إن المحتوى صورة. */
+    const magicOk =
+      (m[1] === 'image/png'
+        ? buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+          buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+        : m[1] === 'image/webp'
+          ? buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP'
+          : buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff);
+    if (!magicOk) return sendJson(res, 400, { ok: false, error: 'format' });
     const ext = m[1].indexOf('png') !== -1 ? 'png' : (m[1].indexOf('webp') !== -1 ? 'webp' : 'jpg');
     const name = 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.' + ext;
     try {
-      const url = await pstore.uploadImage(buf, m[1], name);
-      return sendJson(res, 200, { ok: true, url: url });
+      if (!db.dbConfigured()) return sendJson(res, 500, { ok: false, error: 'storage' });
+      const d = await db.getDb();
+      if (!d) return sendJson(res, 500, { ok: false, error: 'storage' });
+      const media = await d.putMedia(buf, { kind: 'product', contentType: m[1], filename: name });
+      return sendJson(res, 200, { ok: true, url: media.url, mediaId: media.id });
     } catch (e) {
       console.error('[admin] upload failed:', e && e.message);
       return sendJson(res, 500, { ok: false, error: 'storage' });
@@ -404,14 +729,17 @@ module.exports = async function handler(req, res) {
     const err = q.e === '1' ? 'كلمة السر غلط' : '';
     return sendHtml(res, 200, renderLogin({ error: err }));
   }
-  let products = [];
-  try { products = await currentProducts(); } catch (e) { products = BUNDLED; }
-  const settings = await currentStoreSettings();
+  let catalogState = { products: BUNDLED, catalogVersion: null };
+  try { catalogState = await currentCatalogState(); } catch (e) { /* النسخة المدمجة */ }
+  const settingsState = await currentSettingsState();
+  const settings = settingsState.settings;
   return sendHtml(res, 200, renderPanel({
-    products: products,
+    products: catalogState.products,
     heroProductSlugs: Array.isArray(settings.heroProductSlugs) ? settings.heroProductSlugs : [],
+    catalogVersion: catalogState.catalogVersion,
+    settingsVersion: settingsState.settingsVersion,
     storeName: STORE.storeName,
-    storageMode: pstore.storageMode(),
+    storageMode: db.dbConfigured() ? 'mongodb' : 'none',
     ordersDb: db.dbConfigured()
   }));
 };

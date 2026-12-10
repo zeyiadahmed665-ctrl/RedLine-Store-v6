@@ -118,6 +118,19 @@ button{font-family:inherit}
 .login p{text-align:center;font-size:12.5px;color:var(--muted);margin:0 0 18px}
 .login input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font-family:inherit;font-size:15px;margin-bottom:10px}
 .login .err{background:#fff2f2;color:#b01218;border:1px solid #ffd4d6;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:700;margin-bottom:10px}
+/* جدول المتغيرات */
+.vtable{width:100%;border-collapse:collapse;font-size:12.5px;min-width:640px}
+.vtable th,.vtable td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle;white-space:nowrap}
+.vtable th{background:#fafafa;font-weight:800}
+.vtable input[type=text],.vtable input[type=number]{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;font-family:inherit;font-size:12.5px;background:#fff;color:var(--ink)}
+.vtable input.vsku{min-width:110px}
+.vtable input.vnum{width:74px}
+.vtable tr.uncounted td{background:#fffaf0}
+.vtable tr.orphan td{background:#fff2f2}
+.chip.warn{color:#8a5a00;background:#fff8e6;border-color:#f2d99b}
+.chip.ok{color:#12643a;background:#eefaf2;border-color:#c9ecd5}
+.vsummary{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:8px}
+.vwarn{font-size:12px;color:#b01218;font-weight:700;margin-top:8px;line-height:1.7}
 `;
 
 function shell({ title, body, extra }) {
@@ -158,14 +171,14 @@ function renderLogin({ error, setupMissing }) {
 }
 
 /* ---------- لوحة التحكم ---------- */
-function renderPanel({ products, heroProductSlugs, storeName, storageMode, ordersDb, error }) {
+function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersion, storeName, storageMode, ordersDb, error }) {
   const data = JSON.stringify(products || []).replace(/</g, '\\u003c');
   const heroData = JSON.stringify(Array.isArray(heroProductSlugs) ? heroProductSlugs.slice(0, 4) : []).replace(/</g, '\\u003c');
+  const catalogVersionData = JSON.stringify(Number.isInteger(catalogVersion) ? catalogVersion : null);
+  const settingsVersionData = JSON.stringify(Number.isInteger(settingsVersion) ? settingsVersion : null);
   const banner = storageMode === 'mongodb'
-    ? `<div class="banner" style="background:#eef7ee;border-color:#cde8cd;color:#1c6b1c"><b>قاعدة البيانات متصلة:</b> المنتجات والطلبات بتتحفظ في MongoDB، والصور على Vercel Blob.</div>`
-    : storageMode === 'blob'
-    ? ''
-    : `<div class="banner"><b>وضع التجربة:</b> التخزين السحابي مش متظبط، فالتعديلات بتتحفظ على السيرفر المحلي بس. على Vercel لازم تضيف <b>MONGODB_URI</b> أو <b>BLOB_READ_WRITE_TOKEN</b>.</div>`;
+    ? `<div class="banner" style="background:#eef7ee;border-color:#cde8cd;color:#1c6b1c"><b>قاعدة البيانات متصلة:</b> المنتجات والطلبات والصور بتتحفظ في MongoDB.</div>`
+    : `<div class="banner"><b>وضع القراءة بس:</b> قاعدة البيانات مش متظبطة، فالمتجر بيعرض البيانات المدمجة والحفظ مش متاح. لازم تضيف <b>MONGODB_URI</b> (قاعدة redline_store).</div>`;
 
   const ordersSection = ordersDb
     ? `<div class="toolbar" style="margin-top:30px">
@@ -204,6 +217,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     <button class="btn btn-primary" id="addBtn" type="button">＋ منتج جديد</button>
   </div>
   <div class="grid" id="list"></div>
+  <div id="saveError" class="banner" style="display:none;background:#fff2f2;border-color:#ffd4d6;color:#b01218;white-space:pre-line"></div>
   <div class="savebar">
     <span class="st" id="saveState">كل حاجة محفوظة</span>
     <button class="btn btn-ghost" id="reloadBtn" type="button">إلغاء التعديلات</button>
@@ -231,7 +245,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
 (function(){
   var PRODUCTS = ${data};
   var HERO_SLUGS = ${heroData};
-  var state = { products: PRODUCTS.slice(), heroProductSlugs: HERO_SLUGS.slice(), dirty: false, idx: -1, work: null };
+  var state = { products: PRODUCTS.slice(), heroProductSlugs: HERO_SLUGS.slice(), catalogVersion: ${catalogVersionData}, settingsVersion: ${settingsVersionData}, dirty: false, idx: -1, work: null };
 
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -252,15 +266,140 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     return out.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
   }
   function parseSizes(v){
+    var LETTER = ['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'];
     var out=[];
+    function norm(s){ return String(s).replace(/[\\u0660-\\u0669\\u06F0-\\u06F9]/g, function(d){ return String(d.charCodeAt(0) & 15); }); }
     String(v||'').split(/[,\\u060C;\\n\\r|]+/).forEach(function(tok){
-      tok = tok.trim(); if(!tok) return;
-      var r = tok.match(/(\\d{2})\\s*(?:-|–|—|to|ل)\\s*(\\d{2})/);
-      if (r){ var a=+r[1], b=+r[2]; if(a>b){var t=a;a=b;b=t;} var st=(a%2===0&&b%2===0)?2:1; for(var n=a;n<=b&&out.length<40;n+=st) out.push(n); return; }
-      var one = tok.match(/(\\d{2})/); if(one) out.push(+one[1]);
+      tok = norm(tok.trim()); if(!tok) return;
+      var r = tok.match(/^(\\d+)\\s*(?:-|–|—|to|ل)\\s*(\\d+)$/i);
+      if (r){ var a=+r[1], b=+r[2]; if(a>b){var t=a;a=b;b=t;} var st=(a%2===0&&b%2===0)?2:1;
+        for(var n=a;n<=b&&out.length<40;n+=st){ if(n>=1&&n<=999) out.push(n); } return; }
+      var u = tok.toUpperCase();
+      if (LETTER.indexOf(u) !== -1){ out.push(u); return; }
+      if (/^\\d+$/.test(tok)){ var n2=+tok; if(n2>=1&&n2<=999) out.push(n2); }
     });
-    return out.filter(function(n,i,a){ return n>0 && n<100 && a.indexOf(n)===i; });
+    return out.filter(function(t,i,a){ return a.indexOf(t)===i; });
   }
+  /* ---------- product variants (color x size) ---------- */
+  function variantKey(colorId, size){
+    var t = size;
+    if (typeof size === 'string'){
+      var s = size.trim();
+      t = /^\\d+$/.test(s) ? Number(s) : s.toUpperCase();
+    }
+    return String(colorId || '') + ':' + t;
+  }
+
+  /* Stored data can contain damaged variant entries (null, or any
+     non-object value) if it was written by older code or edited by
+     hand. The editor must never crash on them and never silently
+     drop them: they render as locked warning rows, and collect()
+     carries them through untouched at their original positions.
+     Only the admin can remove one, deliberately, via its own
+     remove button - exactly like orphan variants. */
+  function isVariantObject(v){ return !!v && typeof v === 'object' && !Array.isArray(v); }
+
+  /* Exact mirror of slugify() in backend/store.js, including the full Arabic
+     TRANSLIT table (diacritics and tatweel map to ''). Used ONLY to generate
+     IDs for colors that do not have one yet, so a client-generated ID is the
+     same ID the server would produce. */
+  function serverSlugify(input){
+    var map = {'ا':'a','أ':'a','إ':'e','آ':'a','ب':'b','ت':'t','ث':'th','ج':'g','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'k','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y','ى':'a','ة':'a','ء':'','ئ':'e','ؤ':'o'};
+    map[String.fromCharCode(0x0671)] = 'a';
+    [0x064B, 0x064C, 0x064D, 0x064E, 0x064F, 0x0650, 0x0651, 0x0652, 0x0640].forEach(function(cp){ map[String.fromCharCode(cp)] = ''; });
+    var s = String(input == null ? '' : input).trim().toLowerCase();
+    var out = '';
+    for (var i = 0; i < s.length; i++){ var ch = s[i]; out += (map[ch] !== undefined ? map[ch] : ch); }
+    out = out.normalize('NFKD')
+      .replace(new RegExp('[' + String.fromCharCode(0x0300) + '-' + String.fromCharCode(0x036F) + ']', 'g'), '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '');
+    if (out.length > 60) out = out.slice(0, 60).replace(/-+$/, '');
+    return out;
+  }
+
+  /* Existing color IDs are preserved EXACTLY as they are - never re-slugged,
+     never renamed - so variants stay bound to their colors. Only a color with
+     no ID (or an empty/blank one) gets a generated ID, using the server's own
+     slugify rules. Duplicate handling mirrors the server for generated IDs:
+     the first keeps the slug, later ones get -2, -3... Existing IDs are
+     registered as used but are never themselves suffixed or changed. */
+  function resolveColorIds(colors){
+    var used = Object.create(null);
+    (colors || []).forEach(function(c, idx){
+      var existing = c.id == null ? '' : String(c.id);
+      if (existing.trim()) { c.id = existing; used[c.id] = 1; return; }
+      var base = serverSlugify(c.name || '') || ('c' + (idx + 1));
+      var id = base, n = 2;
+      while (used[id]) id = base + '-' + (n++);
+      used[id] = 1;
+      c.id = id;
+    });
+    return colors || [];
+  }
+
+  /* Raw count input (stock / low-stock threshold): the exact typed value is
+     passed through untouched (whitespace-trimmed only) so the server's strict
+     validator sees what the admin actually typed. Empty input means "not
+     counted yet" -> null. No flooring, clamping, replacing, or numeric
+     conversion happens here: 5.5 must reach the server as "5.5" and be
+     rejected there, never silently turned into 5 in the browser. */
+  function colorMapById(colors){
+    var byId = Object.create(null);
+    (colors || []).forEach(function(c){ if (c && c.id) byId[c.id] = c; });
+    return byId;
+  }
+
+  function rawCountValue(rawValue){
+    var raw = String(rawValue == null ? '' : rawValue).trim();
+    return raw === '' ? null : raw;
+  }
+
+  /* Stock entry rules: empty = not counted yet. A valid non-negative whole
+     number = counted now, unless it is the unchanged value of an
+     already-counted variant, which keeps its original count timestamp.
+     Anything else (decimal, negative, non-numeric) is passed through
+     unchanged with the variant's original metadata - the strict server
+     validator rejects the whole save, so the client never "repairs" it. */
+  function applyStockEdit(orig, rawValue, nowIso){
+    var raw = rawCountValue(rawValue);
+    if (raw === null) return { stock: null, needsStockCount: true, stockCountedAt: null };
+    var n = Number(raw);
+    if (Number.isInteger(n) && n >= 0) {
+      if (orig && Number(orig.stock) === n && orig.needsStockCount === false && orig.stockCountedAt) {
+        return { stock: n, needsStockCount: false, stockCountedAt: orig.stockCountedAt };
+      }
+      return { stock: n, needsStockCount: false, stockCountedAt: nowIso };
+    }
+    return {
+      stock: raw,
+      needsStockCount: orig ? orig.needsStockCount !== false : true,
+      stockCountedAt: orig && orig.stockCountedAt ? orig.stockCountedAt : null
+    };
+  }
+
+  /* Adds only the missing color x size combinations. Existing variants are
+     never modified, reordered, or duplicated. New variants start uncounted. */
+  function generateMissingVariants(work){
+    resolveColorIds(work.colors || []);
+    if (!Array.isArray(work.variants)) work.variants = [];
+    var have = {};
+    work.variants.forEach(function(v){ if (isVariantObject(v)) have[variantKey(v.colorId, v.size)] = 1; });
+    var added = 0;
+    (work.colors || []).forEach(function(c){
+      (work.sizes || []).forEach(function(sz){
+        var key = variantKey(c.id, sz);
+        if (!have[key]) {
+          var tsz = sz;
+          if (typeof sz === 'string'){ var ss = sz.trim(); tsz = /^\\d+$/.test(ss) ? Number(ss) : ss.toUpperCase(); }
+          work.variants.push({ colorId: c.id, size: tsz, sku: '', stock: null, lowStockThreshold: null, active: true, needsStockCount: true, stockCountedAt: null });
+          have[key] = 1;
+          added++;
+        }
+      });
+    });
+    return added;
+  }
+
   function offersText(p){
     var o = p.offers || [];
     if (!o.length) return '';
@@ -305,6 +444,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       return;
     }
     list.innerHTML = state.products.map(function(p, i){
+      if (!p || typeof p !== 'object') return '';
       var img = (p.images && p.images[0]) ? p.images[0] : '/assets/img/placeholder.svg';
       return '<div class="card pcard">' +
         '<img src="' + esc(img) + '" alt="" onerror="this.onerror=null;this.src=\\'/assets/img/placeholder.svg\\'">' +
@@ -340,7 +480,7 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
 
   function editorHtml(p){
     var price2 = '', price3 = '';
-    (p.offers||[]).forEach(function(o){ if (+o.qty === 2) price2 = o.price; if (+o.qty === 3) price3 = o.price; });
+    (p.offers||[]).forEach(function(o){ if (!o || typeof o !== 'object') return; if (+o.qty === 2) price2 = o.price; if (+o.qty === 3) price3 = o.price; });
     var thumbs = (p.images||[]).map(function(src, k){
       return '<div class="thumb">' +
         '<img src="' + esc(src) + '" alt="">' +
@@ -354,10 +494,52 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     }).join('');
 
     var colors = (p.colors||[]).map(function(c, k){
-      return '<div class="crow"><input type="text" data-cname="' + k + '" value="' + esc(c.name) + '" placeholder="اسم اللون (مثلاً كحلي)">' +
+      if (!c || typeof c !== 'object') return '';
+      return '<div class="crow"><input type="text" data-cname="' + k + '" data-cid="' + esc(c.id || '') + '" value="' + esc(c.name) + '" placeholder="اسم اللون (مثلاً كحلي)">' +
         '<input type="color" data-chex="' + k + '" value="' + esc(c.hex || '#888888') + '">' +
         '<button class="btn btn-ghost btn-sm" type="button" data-crm="' + k + '">✕</button></div>';
     }).join('');
+
+    var colorById = colorMapById(p.colors || []);
+    var vRows = (p.variants || []).map(function(v, k){
+      if (!isVariantObject(v)) {
+        return '<tr class="orphan">' +
+          '<td colspan="7"><b>⚠ متغير تالف</b><div style="font-size:10.5px">قيمة مخزّنة مش صالحة — مش هتتعدّل ولا هتتحذف لوحدها</div></td>' +
+          '<td><button class="btn btn-ghost btn-sm" type="button" data-vrm="' + k + '">✕</button></td>' +
+        '</tr>';
+      }
+      var c = colorById[v.colorId];
+      var uncounted = v.needsStockCount !== false || v.stock == null;
+      var low = !uncounted && v.lowStockThreshold != null && Number(v.stock) <= Number(v.lowStockThreshold);
+      var status = uncounted
+        ? '<span class="chip warn">لسه متعدّش</span>'
+        : '<span class="chip ok">اتعدّ</span>' + (v.stockCountedAt ? '<div style="font-size:10.5px;color:#71717a">' + esc(String(v.stockCountedAt).slice(0, 10)) + '</div>' : '');
+      if (low) status += ' <span class="chip warn">مخزون قليل</span>';
+      return '<tr class="' + (c ? (uncounted ? 'uncounted' : '') : 'orphan') + '">' +
+        '<td>' + (c ? esc(c.name) : '<b>⚠ لون محذوف</b><div style="font-size:10.5px">' + esc(v.colorId || '') + '</div>') + '</td>' +
+        '<td>' + esc(v.size) + '</td>' +
+        '<td><input type="text" class="vsku" data-vsku="' + k + '" value="' + esc(v.sku || '') + '" placeholder="SKU"></td>' +
+        '<td><input type="number" class="vnum" data-vstock="' + k + '" min="0" step="1" value="' + (v.stock == null ? '' : esc(v.stock)) + '" placeholder="متعدّش"></td>' +
+        '<td><input type="number" class="vnum" data-vlow="' + k + '" min="0" step="1" value="' + (v.lowStockThreshold == null ? '' : esc(v.lowStockThreshold)) + '"></td>' +
+        '<td>' + status + '</td>' +
+        '<td><input type="checkbox" data-vactive="' + k + '" ' + (v.active === false ? '' : 'checked') + ' style="width:18px;height:18px;accent-color:var(--red)"></td>' +
+        '<td><button class="btn btn-ghost btn-sm" type="button" data-vrm="' + k + '">✕</button></td>' +
+      '</tr>';
+    }).join('');
+    var vUncounted = (p.variants || []).filter(function(v){ return isVariantObject(v) && (v.needsStockCount !== false || v.stock == null); }).length;
+    var vOrphans = (p.variants || []).filter(function(v){ return isVariantObject(v) && !colorById[v.colorId]; }).length;
+    var vCorrupt = (p.variants || []).filter(function(v){ return !isVariantObject(v); }).length;
+    var variantsHtml =
+      '<div class="f"><label>متغيرات المنتج (لون × مقاس)</label>' +
+      '<div class="vsummary">' + (p.variants || []).length + ' متغير' + (vUncounted ? ' · ' + vUncounted + ' لسه متعدّش' : '') + '</div>' +
+      ((p.variants && p.variants.length)
+        ? '<div class="oscroll"><table class="vtable"><thead><tr><th>اللون</th><th>المقاس</th><th>SKU</th><th>المخزون</th><th>حد التنبيه</th><th>حالة العدّ</th><th>متاح</th><th></th></tr></thead><tbody>' + vRows + '</tbody></table></div>'
+        : '<div style="font-size:12px;color:#71717a">مفيش متغيرات لسه — ولّد التركيبات من الألوان والمقاسات.</div>') +
+      '<button class="btn btn-ghost btn-sm" type="button" id="genVariants" style="margin-top:8px">＋ توليد التركيبات الناقصة</button>' +
+      '<div class="hint">التوليد بيضيف الناقص بس ومبيغيّرش أي متغير موجود. المتغير الجديد بيبدأ «لسه متعدّش» (مخزونه فاضي) لحد ما تكتب مخزونه بنفسك — وكتابة أي رقم، حتى صفر، بتسجّله كمعدود بتاريخ دلوقتي. الصفر المعدود بيظهر كرقم 0، واللي متعدّش بيظهر مكانه «متعدّش».</div>' +
+      (vOrphans ? '<div class="vwarn">⚠ فيه ' + vOrphans + ' متغير مربوط بلون مش موجود على المنتج. الحفظ هيترفض لحد ما ترجّع اللون أو تحذف المتغير — المتغيرات مش هتتحذف ولا هتتنقل لوحدها.</div>' : '') +
+      (vCorrupt ? '<div class="vwarn">⚠ فيه ' + vCorrupt + ' متغير تالف في البيانات المخزّنة. المتغيرات دي مش هتتعدّل ولا هتتحذف لوحدها — والحفظ هيترفض من الخادم لحد ما تحذفها بنفسك بعلامة ✕ أو تصلّح البيانات.</div>' : '') +
+      '</div>';
 
     return '' +
       '<div class="f"><label>صور المنتج</label>' +
@@ -381,10 +563,11 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       '</div>' +
       '<div class="row2">' +
         '<div class="f"><label>سعر 3 قطع</label><input type="number" id="fPrice3" min="0" step="1" value="' + esc(price3) + '"></div>' +
-        '<div class="f"><label>المقاسات</label><input type="text" id="fSizes" value="' + esc((p.sizes||[]).join(',')) + '"><div class="hint">اكتب 32,34,36 أو مدى زي 32-44</div></div>' +
+        '<div class="f"><label>المقاسات</label><input type="text" id="fSizes" value="' + esc((p.sizes||[]).join(',')) + '"><div class="hint">اكتب 32,34,36 أو مدى زي 32-44 أو مقاسات حرفية زي M,L,XL,2XL</div></div>' +
       '</div>' +
       '<div class="f"><label>الألوان</label><div class="colors" id="colors">' + (colors || '<span style="font-size:12px;color:#71717a">مفيش ألوان</span>') + '</div>' +
         '<button class="btn btn-ghost btn-sm" type="button" id="addColor" style="margin-top:8px">＋ أضف لون</button></div>' +
+      variantsHtml +
       '<div class="f"><label class="toggle"><input type="checkbox" id="fActive" ' + (p.active === false ? '' : 'checked') + '> متاح للبيع (ظاهر في الموقع)</label></div>';
   }
 
@@ -409,9 +592,50 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
       var k = inp.getAttribute('data-cname');
       var hex = document.querySelector('[data-chex="' + k + '"]');
       var name = inp.value.trim();
-      if (name) cs.push({ name: name, hex: (hex && hex.value) || '#888888' });
+      var id = inp.getAttribute('data-cid') || '';
+      if (name) cs.push({ id: id, name: name, hex: (hex && hex.value) || '#888888' });
     });
     p.colors = cs;
+    var nowIso = new Date().toISOString();
+    var vs = [];
+    var byIdx = {};
+    document.querySelectorAll('[data-vsku]').forEach(function(inp){
+      var k = inp.getAttribute('data-vsku');
+      var orig = (p.variants || [])[Number(k)] || {};
+      var stockInp = document.querySelector('[data-vstock="' + k + '"]');
+      var lowInp = document.querySelector('[data-vlow="' + k + '"]');
+      var actInp = document.querySelector('[data-vactive="' + k + '"]');
+      var st = applyStockEdit(orig, stockInp ? stockInp.value : '', nowIso);
+      var lowRaw = lowInp ? String(lowInp.value).trim() : '';
+      var cv = {
+        colorId: orig.colorId, size: orig.size,
+        sku: inp.value.trim(),
+        stock: st.stock,
+        lowStockThreshold: rawCountValue(lowRaw),
+        active: actInp ? !!actInp.checked : true,
+        needsStockCount: st.needsStockCount,
+        stockCountedAt: st.stockCountedAt
+      };
+      vs.push(cv);
+      byIdx[k] = cv;
+    });
+    if (document.querySelectorAll('[data-vsku]').length || p.variants) {
+      var origList = p.variants || [];
+      var hasCorrupt = origList.some(function(v){ return !isVariantObject(v); });
+      if (hasCorrupt) {
+        /* Damaged entries have no editable row, so they never reach
+           vs. Carry them through at their original positions instead
+           of silently dropping them from the stored data; valid
+           entries are replaced by their collected rows, which are
+           keyed by their original row index (data-vsku). */
+        p.variants = origList.map(function(orig, idx){
+          if (!isVariantObject(orig)) return orig;
+          return Object.prototype.hasOwnProperty.call(byIdx, idx) ? byIdx[idx] : orig;
+        });
+      } else {
+        p.variants = vs;
+      }
+    }
     return p;
   }
 
@@ -446,6 +670,20 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
         state.work.colors.splice(Number(this.getAttribute('data-crm')), 1);
         $('dlgBody').innerHTML = editorHtml(state.work); bindEditor();
       });
+    });
+    document.querySelectorAll('[data-vrm]').forEach(function(b){
+      b.addEventListener('click', function(){
+        collect();
+        state.work.variants.splice(Number(this.getAttribute('data-vrm')), 1);
+        $('dlgBody').innerHTML = editorHtml(state.work); bindEditor();
+      });
+    });
+    var genBtn = $('genVariants');
+    if (genBtn) genBtn.addEventListener('click', function(){
+      collect();
+      var added = generateMissingVariants(state.work);
+      $('dlgBody').innerHTML = editorHtml(state.work); bindEditor();
+      toast(added ? ('اتضاف ' + added + ' متغير جديد — لسه متعدّوش') : 'مفيش تركيبات ناقصة');
     });
     $('addColor').addEventListener('click', function(){
       collect();
@@ -546,12 +784,35 @@ function renderPanel({ products, heroProductSlugs, storeName, storageMode, order
     var btn = this;
     btn.disabled = true;
     btn.textContent = 'بنحفظ...';
-    fetch('?action=save', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ products: state.products, heroProductSlugs: state.heroProductSlugs }) })
+    fetch('?action=save', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ products: state.products, heroProductSlugs: state.heroProductSlugs, catalogVersion: state.catalogVersion, settingsVersion: state.settingsVersion }) })
       .then(function(r){ return r.json(); })
       .then(function(res){
         btn.textContent = 'حفظ التغييرات';
-        if (!res.ok) { toast(res.error === 'storage' ? 'التخزين مش متظبط' : 'مش اتحفظ، جرب تاني'); btn.disabled = false; return; }
+        if (!res.ok) {
+          btn.disabled = false;
+          if (res.error === 'variants') {
+            var se = $('saveError');
+            var lines = (res.details && res.details.length) ? res.details : [res.message || 'invalid variants'];
+            se.textContent = 'أخطاء في المتغيرات — مفيش حاجة اتحفظت:\\n' + lines.join('\\n');
+            se.style.display = 'block';
+            se.scrollIntoView({ block: 'center' });
+            toast('صلّح أخطاء المتغيرات الأول');
+          } else if (res.error === 'conflict') {
+            var ce = $('saveError');
+            ce.textContent = 'تعارض في الحفظ — الكتالوج اتغيّر في جلسة تانية بعد ما فتحت اللوحة، وحفظك ما اتكتبش فوقه.\\n' +
+              'أعد تحميل الصفحة، راجع البيانات الحالية، وبعدين احفظ من جديد.';
+            ce.style.display = 'block';
+            ce.scrollIntoView({ block: 'center' });
+            toast('حصل تعارض — أعد التحميل الأول');
+          } else {
+            toast(res.error === 'storage' ? 'التخزين مش متظبط' : 'مش اتحفظ، جرب تاني');
+          }
+          return;
+        }
+        $('saveError').style.display = 'none';
         state.products = res.products;
+        if (typeof res.catalogVersion === 'number') state.catalogVersion = res.catalogVersion;
+        if (typeof res.settingsVersion === 'number') state.settingsVersion = res.settingsVersion;
         markDirty(false);
         render();
         toast('تم الحفظ — التغييرات ظاهرة على الموقع');

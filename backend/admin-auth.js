@@ -68,12 +68,20 @@ const MAX_ATTEMPTS = 10;
 function rateLimited(ip) {
   const now = Date.now();
   const rec = attempts.get(ip);
+  if (!rec || now > rec.reset) return false;
+  return rec.count >= MAX_ATTEMPTS;
+}
+function recordFailedLogin(ip) {
+  const now = Date.now();
+  const rec = attempts.get(ip);
   if (!rec || now > rec.reset) {
     attempts.set(ip, { count: 1, reset: now + WINDOW_MS });
-    return false;
+    return;
   }
   rec.count++;
-  return rec.count > MAX_ATTEMPTS;
+}
+function clearFailedLogins(ip) {
+  attempts.delete(ip);
 }
 function clientIp(req) {
   const f = req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip']);
@@ -88,5 +96,7 @@ module.exports = {
   isAuthed,
   checkPassword,
   rateLimited,
+  recordFailedLogin,
+  clearFailedLogins,
   clientIp
 };

@@ -8,6 +8,39 @@ import { Check } from './Icons';
 const LAST_ORDER_KEY = 'redline_last_order';
 const COOLDOWN_MS = 45000;
 
+/* ── مفتاح idempotency لكل محاولة شراء ──
+   المفتاح بيتبع "نية الشراء" مش كل ضغطة إرسال:
+   - نفس الحمولة الجوهرية (عميل + بنود) في إعادة المحاولة —
+     فشل شبكة، timeout بعد 25ث، busy، ضغطة مزدوجة — بتبعت
+     نفس المفتاح، فالسيرفر يرجّع الطلب الأصلي بدل ما يعمل
+     طلب تاني ويخصم مخزون مرتين.
+   - أي تغيير جوهري في الحمولة أو نجاح الطلب = مفتاح جديد،
+     فإعادة شراء مشروعة بعدين ما ترجعش الطلب القديم.
+   التخزين sessionStorage: بيعدّي إعادة تحميل الصفحة في نص
+   المحاولة (نفس الحمولة = نفس المفتاح)، وبيموت مع قفل
+   التبويب فمفيش مفتاح قديم يعيش شهور. وفوق كده مربوط
+   ببصمة الحمولة وصلاحية 60 دقيقة من أول إرسال: مفتاح
+   منتهي أو بصمة مختلفة ما بيُعادش استخدامه أبدًا. */
+const ATTEMPT_KEY = 'redline_order_attempt';
+const ATTEMPT_TTL_MS = 60 * 60 * 1000;
+
+function newIdempotencyKey() {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  } catch (e) { /* نكمل للبديل */ }
+  return 'ord-' + Date.now().toString(36) + '-' +
+    Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+}
+
+/* البصمة على الحقول الجوهرية بس — sentAt/url/total مش جزء
+   منها فإعادة الإرسال بعد timeout ما تولّدش مفتاح جديد. */
+function payloadFingerprint(core) {
+  return JSON.stringify([
+    core.name, core.phone, core.governorate, core.address, core.notes,
+    core.items.map((i) => [i.slug, i.colorId, i.size, i.qty])
+  ]);
+}
+
 function normalizePhone(v) {
   let d = String(v || '').replace(/[^\d]/g, '');
   if (d.indexOf('0020') === 0) d = d.slice(2);
@@ -26,6 +59,34 @@ export default function OrderForm({ govs }) {
   const [sending, setSending] = useState(false);
   const [doneId, setDoneId] = useState(null);
   const errRef = useRef(null);
+  const attemptRef = useRef(null); // بديل ذاكرة لو sessionStorage مش متاح
+
+  /* مفتاح المحاولة الحالية: إعادة استخدام بس لو البصمة نفسها
+     والصلاحية لسه شغالة، غير كده مفتاح جديد بيحل محل القديم.
+     بيتنادى عند الإرسال الفعلي بس (مش عند فشل التحقق). */
+  const attemptKeyFor = (fingerprint) => {
+    const now = Date.now();
+    let stored = attemptRef.current;
+    try {
+      const raw = sessionStorage.getItem(ATTEMPT_KEY);
+      if (raw) stored = JSON.parse(raw);
+    } catch (e) { /* sessionStorage محجوب: نعتمد على الذاكرة */ }
+    if (stored && stored.key && stored.fingerprint === fingerprint &&
+        stored.expiresAt > now) {
+      attemptRef.current = stored;
+      return stored.key;
+    }
+    const fresh = {
+      key: newIdempotencyKey(), fingerprint, expiresAt: now + ATTEMPT_TTL_MS
+    };
+    attemptRef.current = fresh;
+    try { sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify(fresh)); } catch (e) { /* تجاهل */ }
+    return fresh.key;
+  };
+  const clearAttemptKey = () => {
+    attemptRef.current = null;
+    try { sessionStorage.removeItem(ATTEMPT_KEY); } catch (e) { /* تجاهل */ }
+  };
 
   const set = (k) => (e) => {
     setF((p) => ({ ...p, [k]: e.target.value }));
@@ -80,12 +141,20 @@ export default function OrderForm({ govs }) {
     const items = cur.map((l) => {
       const price = priceFor(l.slug, l.qty);
       total += price;
-      return { slug: l.slug, title: lineTitle(l), color: colorLabel(l), size: Number(l.size), qty: Number(l.qty), price };
+      return { slug: l.slug, title: lineTitle(l), colorId: l.color, color: colorLabel(l), size: l.size, qty: Number(l.qty), price };
     });
     const govLabel = (govs.find((g) => g.value === f.gov) || {}).label || f.gov;
+    const core = {
+      name, phone: normalizePhone(f.phone), governorate: f.gov,
+      address, notes: f.notes.trim(), items
+    };
     const payload = {
-      v: 1, name, phone: normalizePhone(f.phone), governorate: f.gov, governorateLabel: govLabel,
-      address, notes: f.notes.trim(), items, total, lang,
+      v: 1, ...core, governorateLabel: govLabel, total, lang,
+      /* أخطاء invalid/rate/stock/busy والشبكة ما بتمسحش المفتاح:
+         إعادة نفس الحمولة بنفس المفتاح آمنة دايمًا (السيرفر
+         يا يرجّع الأصلي يا يكمل نفس العملية)، والمسح عند
+         النجاح بس تحت. */
+      idempotencyKey: attemptKeyFor(payloadFingerprint(core)),
       url: location.origin + location.pathname, sentAt: new Date().toISOString()
     };
 
@@ -104,6 +173,7 @@ export default function OrderForm({ govs }) {
       try { out = JSON.parse(txt); } catch (e2) { out = null; }
       setSending(false);
       if (out && out.ok) {
+        clearAttemptKey(); // النجاح بيقفل المحاولة: الشراء الجاي مفتاح جديد
         try { localStorage.setItem(LAST_ORDER_KEY, String(Date.now())); } catch (e3) { /* تجاهل */ }
         s.setCart([]);
         setDoneId(out.id || out.orderId || '-');

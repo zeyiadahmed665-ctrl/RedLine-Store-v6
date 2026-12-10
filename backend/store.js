@@ -1,12 +1,14 @@
 'use strict';
 /* =========================================================
    store.js — مصدر المنتجات وقت التشغيل (Runtime data layer)
-   المنتجات بتيجي من لوحة التحكم (قاعدة البيانات / Vercel Blob)،
-   ومعاها fallback على data/products.json المدمجة مع المشروع.
+   المنتجات بتيجي من قاعدة البيانات الجديدة (products + variants
+   منفصلة، بتتجمع في الكود)، ومعاها fallback قراءة فقط على
+   data/products.json المدمجة لو القاعدة فاضية/مش متاحة.
+   مفيش Blob، ومفيش ترحيل أو بذر عند القراءة أبدًا.
    ========================================================= */
 const STORE = require('../data/store.json');
 const FALLBACK_RAW = require('../data/products.json');
-const pstore = require('./products-store.js');
+const { normalizeVariants, sizeToken } = require('./variant-normalize');
 const database = require('./db');
 
 const D = STORE.defaults || {};
@@ -156,54 +158,61 @@ function parseSizes(raw) {
   for (const token of tokens) {
     const s = normalizeDigits(token);
     // مدى مقاسات: 32-44 / 32 – 44 / 32 لـ 44 / 32 to 44
-    const range = s.match(/(\d{2})\s*(?:-|\u2013|\u2014|to|\u0644|\u0625\u0644\u0649|\u0627\u0644\u0649)\s*(\d{2})/i);
+    const range = s.match(/^(\d+)\s*(?:-|\u2013|\u2014|to|\u0644|\u0625\u0644\u0649|\u0627\u0644\u0649)\s*(\d+)$/i);
     if (range) {
       let a = Number(range[1]);
       let b = Number(range[2]);
       if (a > b) { const t = a; a = b; b = t; }
       const step = (a % 2 === 0 && b % 2 === 0) ? 2 : 1;
-      for (let n = a; n <= b && out.length < 40; n += step) out.push(n);
+      for (let n = a; n <= b && out.length < 40; n += step) { const t = sizeToken(n); if (t !== null) out.push(t); }
       continue;
     }
-    const one = s.match(/(\d{2})/);
-    if (one) out.push(Number(one[1]));
+    const t = sizeToken(s);
+    if (t !== null) out.push(t);
   }
-  return [...new Set(out)].filter((n) => n > 0 && n < 100);
+  return [...new Set(out)];
 }
 
 /* ───────────────── بناء المنتج (شكل الموقع) ───────────────── */
 
 function buildProduct(fields) {
-  // عروض الكمية: لو المنتج ملوش عروض خاصة بنستخدم عروض المتجر الافتراضية
-  // (650 / 1200 / 1750) عشان العروض تظهر على كل منتج.
-  const defaultOffers = (Array.isArray(D.offers) ? D.offers : [])
-    .map((o) => ({ qty: Number(o.qty), price: Number(o.price) }))
-    .filter((o) => o.qty > 0 && o.price > 0)
-    .sort((a, b) => a.qty - b.qty);
-
+  // عروض الكمية من المنتج نفسه فقط: مفيش عروض افتراضية بتتحقن
+  // (كانت بتعيد تسعير أي منتج غير 650 صامتًا). منتج بلا سعر
+  // صريح = بلا عروض، وبيتفلتر بره normalizeFallback.
   const offers = [];
-  const base = toNumber(fields.price) || (defaultOffers[0] ? defaultOffers[0].price : 0);
+  const base = toNumber(fields.price);
   if (base && base > 0) offers.push({ qty: 1, price: base });
 
-  const extras = (fields.extraOffers && fields.extraOffers.length)
-    ? fields.extraOffers
-    : defaultOffers.filter((o) => o.qty > 1);
+  const extras = Array.isArray(fields.extraOffers) ? fields.extraOffers : [];
 
   for (const o of extras) {
     if (!offers.some((x) => x.qty === o.qty)) offers.push(o);
   }
   offers.sort((a, b) => a.qty - b.qty);
 
-  // المقاسات: مقاسات المنتج الأول، ولو فاضية أو مش مفهومة نرجع للمقاسات الافتراضية 32-44
-  let sizes = parseSizes(fields.sizes && fields.sizes.length ? fields.sizes : (D.sizes || []));
-  if (!sizes.length) sizes = parseSizes(D.sizes || []);
+  // المقاسات من المنتج نفسه فقط: الفاضية/غير الصالحة ما بتتحولش
+  // لافتراضي 32-44 (الحفظ من اللوحة بيرفضها بخطأ صريح).
+  const sizes = parseSizes(Array.isArray(fields.sizes) ? fields.sizes : []);
 
-  // جدول المقاسات بيظهر دايماً — بنفلتره على مقاسات المنتج، ولو الفلتر خلى أقل من صفين نعرض الجدول كامل
+  // جدول المقاسات الرقمي يظهر فقط لو فيه مقاسات رقمية مطابقة؛
+  // منتج المقاسات الحرفية ما يعرضش جدولًا رقميًا.
   const chart = Array.isArray(D.sizeChart) ? D.sizeChart : [];
-  let sizeChart = chart.filter((r) => sizes.indexOf(Number(r.size)) !== -1);
-  if (sizeChart.length < 2) sizeChart = chart.slice();
+  const sizeChart = chart.filter((r) => sizes.indexOf(Number(r.size)) !== -1);
+
+  // نفس قاعدة اللوحة بالظبط (variant-normalize): المتغيرات السليمة بتعدّي
+  // كاملة، وغير السليمة بتستبعد هنا بس عشان الموقع ميقعش من بيانات قديمة —
+  // الحفظ من اللوحة هو اللي بيرفضها بخطأ واضح
+  const variants = normalizeVariants(
+    fields.variants,
+    Array.isArray(fields.colors) ? fields.colors : [],
+    sizes,
+    { strict: false }
+  ).variants;
 
   return {
+    id: fields.id || null,
+    categoryId: fields.categoryId || null,
+    typeId: fields.typeId || null,
     slug: fields.slug,
     title: fields.title,
     // النصوص الإنجليزية (اختيارية) — بتترجع للعربي لو فاضية
@@ -219,6 +228,7 @@ function buildProduct(fields) {
     offers,
     price: offers.length ? offers[0].price : 0,
     colors: fields.colors,
+    variants,
     sizes,
     sizeChart,
     sizeNote: D.sizeNote || '',
@@ -248,12 +258,16 @@ function normalizeFallback(raw) {
       .sort((a, b) => a.qty - b.qty);
     out.push(
       buildProduct({
+        id: p.id || null,
+        categoryId: p.categoryId || null,
+        typeId: p.typeId || null,
         slug,
         title: p.title,
         price: offers.length ? offers[0].price : 0,
         extraOffers: offers.filter((o) => o.qty !== 1),
         colors: p.colors || DEFAULT_COLORS,
-        sizes: parseSizes(p.sizes && p.sizes.length ? p.sizes : (D.sizes || [])),
+        variants: Array.isArray(p.variants) ? p.variants : [],
+        sizes: Array.isArray(p.sizes) ? p.sizes : [],
         images: (p.images || []).map(normalizeImage).filter(Boolean),
         subtitle: p.subtitle || '',
         description: p.description || '',
@@ -279,9 +293,8 @@ async function loadStore() {
     if (saved && typeof saved === 'object') {
       return Object.assign({}, STORE, saved);
     }
-
-    // أول تشغيل: نقل إعدادات ملف JSON إلى MongoDB
-    await d.writeSettings(STORE);
+    /* مفيش بذر عند القراءة: غياب مستند الإعدادات = افتراضيات
+       مدمجة في الكود بس، والبذر الصريح مسؤولية setup-db.js. */
     return STORE;
   } catch (err) {
     console.warn('[store] إعدادات المتجر:', (err && err.message) || err);
@@ -291,18 +304,31 @@ async function loadStore() {
 
 async function loadProducts() {
   /* ١) منتجات لوحة التحكم — الأولوية الأولى */
+  let loadFailed = false;
   try {
-    const raw = await pstore.readProductsRaw();
-    if (raw && raw.length) {
-      const live = normalizeFallback(raw).filter((p) => p.active !== false);
-      if (live.length) return { products: live, source: 'admin', error: null, stale: false };
+    if (database.dbConfigured()) {
+      const d = await database.getDb();
+      const raw = d ? (await d.readCatalog()).list : [];
+      if (raw && raw.length) {
+        const live = normalizeFallback(raw).filter((p) => p.active !== false);
+        if (live.length) return { products: live, source: 'admin', error: null, stale: false };
+      }
     }
   } catch (err) {
+    loadFailed = true;
     console.warn('[store] منتجات لوحة التحكم:', (err && err.message) || err);
   }
 
   const fallback = normalizeFallback(FALLBACK_RAW).filter((p) => p.active !== false);
-  return { products: fallback, source: 'fallback', error: null, stale: false };
+  /* الاحتياطي بسبب خطأ قراءة بيتميّز بعلامة عامة (من غير تسريب
+     رسالة الاستثناء) عشان سقوط الكتالوج مايبقاش صامت؛ الاحتياطي
+     بسبب كتالوج فاضي مش خطأ وبيفضل error:null. */
+  return {
+    products: fallback,
+    source: 'fallback',
+    error: loadFailed ? 'catalog-load-failed' : null,
+    stale: false
+  };
 }
 
 async function getProduct(slug) {
