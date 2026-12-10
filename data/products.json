@@ -1,0 +1,20 @@
+[
+  {
+    "slug": "cargo-pants",
+    "title": "بنطلون كارجو رجالي",
+    "subtitle": "قطن متين - مقاسات من 32 لـ 44",
+    "description": "بنطلون كارجو رجالي من RedLine، قطن متين ومريح، متوفر بمقاسات من 32 لـ 44. شحن مجاني لكل المحافظات ومعاينة قبل الدفع.",
+    "images": [
+      "assets/img/p1.jpg",
+      "assets/img/p2.jpg",
+      "assets/img/p3.jpg",
+      "assets/img/p4.jpg",
+      "assets/img/p5.jpg"
+    ],
+    "offers": [
+      { "qty": 1, "price": 650 },
+      { "qty": 2, "price": 1200 },
+      { "qty": 3, "price": 1750 }
+    ]
+  }
+]
