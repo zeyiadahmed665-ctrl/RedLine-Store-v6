@@ -80,7 +80,7 @@ export default function OrderForm({ govs }) {
     const items = cur.map((l) => {
       const price = priceFor(l.slug, l.qty);
       total += price;
-      return { slug: l.slug, title: lineTitle(l), color: colorLabel(l), size: Number(l.size), qty: Number(l.qty), price };
+      return { slug: l.slug, title: lineTitle(l), colorId: l.color, color: colorLabel(l), size: Number(l.size), qty: Number(l.qty), price };
     });
     const govLabel = (govs.find((g) => g.value === f.gov) || {}).label || f.gov;
     const payload = {

@@ -56,7 +56,7 @@ function payload(qty) {
   n++; // رقم تليفون مختلف لكل طلب عشان حد الـ 4/ساعة مايأثرش
   return {
     name: 'Test User', phone: '01012' + String(300000 + n), governorate: 'cairo', address: 'Test address 123',
-    items: [{ slug: 'cargo-pants', color: 'navy', size: 32, qty }]
+    items: [{ slug: 'cargo-pants', colorId: product.colors[0].id, color: product.colors[0].name, size: product.sizes[0], qty }]
   };
 }
 async function lastOrderTotal() {
@@ -89,7 +89,7 @@ for (const qty of [4, 10, 0, -1, -5]) {
 
 test('handler: سطر مقبول + سطر كمية 4 = الطلب كله مرفوض', async () => {
   const p = payload(1);
-  p.items.push({ slug: 'cargo-pants', color: 'black', size: 34, qty: 4 });
+  p.items.push({ slug: 'cargo-pants', colorId: product.colors[1].id, color: product.colors[1].name, size: product.sizes[1], qty: 4 });
   const r = await call(p);
   assert.deepEqual(r.json, { ok: false, error: 'invalid' });
 });
@@ -111,4 +111,27 @@ test('client priceFor: نفس أسعار السيرفر والكميات الغ�
   assert.equal(priceFor('cargo-pants', 3), 1750);
   for (const q of [4, 10, 0, -1]) assert.equal(priceFor('cargo-pants', q), 0, 'qty=' + q);
   assert.equal(priceFor('nope', 1), 0);
+});
+
+
+test('handler: لون غير موجود مرفوض حتى لو أرسل العميل اسماً معروفاً', async () => {
+  const p = payload(1);
+  p.items[0].colorId = 'not-a-real-color';
+  p.items[0].color = 'كحلي';
+  const r = await call(p);
+  assert.deepEqual(r.json, { ok: false, error: 'invalid' });
+});
+
+test('handler: مقاس غير موجود مرفوض', async () => {
+  const p = payload(1);
+  p.items[0].size = 99;
+  const r = await call(p);
+  assert.deepEqual(r.json, { ok: false, error: 'invalid' });
+});
+
+test('handler: المقاس العشري لا يتم تقريبه إلى مقاس صالح', async () => {
+  const p = payload(1);
+  p.items[0].size = 32.5;
+  const r = await call(p);
+  assert.deepEqual(r.json, { ok: false, error: 'invalid' });
 });

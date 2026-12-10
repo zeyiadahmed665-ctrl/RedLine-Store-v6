@@ -29,6 +29,7 @@ const adminHandler = require(path.join(ROOT, 'backend/admin'));
 const orderHandler = require(path.join(ROOT, 'backend/order'));
 const auth = require(path.join(ROOT, 'backend/admin-auth'));
 const db = require(path.join(ROOT, 'backend/db'));
+const { loadProducts } = require(path.join(ROOT, 'backend/store'));
 
 function mockReq(action, body, cookie, isOrder) {
   const req = body ? Readable.from([Buffer.from(JSON.stringify(body), 'utf8')]) : Readable.from([]);
@@ -58,6 +59,19 @@ async function rawOrders() {
   const d = await db.getDb();
   return d.recentOrders(100);
 }
+/* تركيبة صالحة من الكتالوج الحقيقي: بنطلون الكارجو ولون
+   بمعرّفه المخزّن (colorId) ومقاس من مقاساته الفعلية —
+   نفس اللي المتجر الحقيقي بيبعته في طلب الشراء. */
+async function validVariant() {
+  const { products } = await loadProducts();
+  const product = (products || []).find((p) => p.slug === 'cargo-pants');
+  assert.ok(product, 'منتج cargo-pants مش موجود في الكتالوج');
+  const color = (product.colors || []).find((c) => c && c.id);
+  assert.ok(color, 'المنتج مالوش لون صالح بمعرّف مخزّن');
+  const size = (product.sizes || []).find((s) => Number(s) > 0);
+  assert.ok(size != null, 'المنتج مالوش مقاس صالح');
+  return { slug: product.slug, colorId: color.id, color: color.name, size };
+}
 let phoneSeq = 0;
 async function createOrderViaCheckout() {
   /* تليفون فريد لكل طلب: حماية التكرار في handler الطلبات
@@ -65,12 +79,13 @@ async function createOrderViaCheckout() {
      20 دقيقة، وحد الـ 4 طلبات/ساعة لنفس الرقم ممكن يتدخل */
   phoneSeq += 1;
   const phone = '010' + String(10000000 + phoneSeq);
+  const variant = await validVariant();
   const res = mockRes();
   await orderHandler(mockReq(null, {
     name: 'عميل تجريبي', phone,
     governorate: 'القاهرة', governorateLabel: 'القاهرة',
     address: '12 شارع التحرير، وسط البلد',
-    items: [{ slug: 'cargo-pants', qty: 1, size: 32, color: 'كحلي' }]
+    items: [{ slug: variant.slug, qty: 1, size: variant.size, color: variant.color, colorId: variant.colorId }]
   }, '', true), res);
   const data = JSON.parse(res.body);
   assert.equal(data.ok, true, 'إنشاء الطلب فشل: ' + res.body);
