@@ -252,10 +252,13 @@ test('old order shape still transitions status (returned restocks)', async () =>
   assert.equal((await d.findVariant('test-multi', 'white', 40)).stock, 5);
 });
 
-test('UI wiring: accordion per color, pending preserved, canonical lines, failed combo', () => {
+test('UI wiring: all colors always open (no accordion), pending preserved, canonical lines, failed combo', () => {
   const controls = fs.readFileSync(path.join(ROOT, 'app/components/ProductControls.js'), 'utf8');
   assert.match(controls, /MultiVariantBlock/);
-  assert.match(controls, /multi-acc-head/);
+  assert.match(controls, /multi-color-head/, 'color sections always rendered open');
+  assert.match(controls, /multi-cells/, 'sizes rendered directly under each color');
+  assert.doesNotMatch(controls, /multi-acc|openColor|aria-expanded/,
+    'no accordion state or open/close arrows');
   assert.match(controls, /stepPending/);
   assert.match(controls, /cellMissing/);
   assert.match(controls, /cellUncounted/);

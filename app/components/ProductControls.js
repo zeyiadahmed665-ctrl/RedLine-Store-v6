@@ -1,6 +1,5 @@
 'use client';
 /* أجزاء صفحة المنتج التفاعلية: العروض، اللون، المقاس، إضافة للسلة، نسخ اللينك، جدول المقاسات */
-import { useState } from 'react';
 import { useStore } from './StoreProvider';
 import { LinkIcon, ChevronDown } from './Icons';
 import SizeNote from './SizeNote';
@@ -190,15 +189,15 @@ export function SizeModal({ chart, note }) {
   );
 }
 
-/* اختيار متعدد التركيبات: أكورديون منفصل لكل لون، وخلية لكل
-   مقاس فيها المتاح وحالته وعدّاد كمية بين كميات العروض
-   الفعلية و0 مقيدًا بمخزون الخلية. الإجمالي الحي مجموع
-   أسعار سطور الخلايا (تسعير Per-line). */
+/* اختيار متعدد التركيبات: كل الألوان ظاهرة ومفتوحة دائمًا،
+   وتحت كل لون جميع مقاساته مباشرة بلا أكورديون أو أسهم.
+   خلية لكل مقاس فيها المتاح وحالته وعدّاد كمية مستقل بين
+   كميات العروض الفعلية و0 مقيدًا بمخزون الخلية. الإجمالي
+   الحي مجموع أسعار سطور الخلايا (تسعير Per-line). */
 export function MultiVariantBlock() {
   const s = useStore();
   const { product, slug, T, money, priceFor, stockStateOf,
     pendingQtyOf, stepPending, pendingLines, addAllToCart, failedCombo } = s;
-  const [openColor, setOpenColor] = useState(null);
   if (!product || !product.sizes.length || !product.offers.length) return null;
   const colors = product.colors.length ? product.colors : [{ id: '', name: '', hex: '#8b9096' }];
   const lines = pendingLines();
@@ -212,50 +211,45 @@ export function MultiVariantBlock() {
   return (
     <section className="block multi-block">
       <div className="block-head"><h2>{T('product.multiTitle')}</h2><span className="hint">{T('product.multiHint')}</span></div>
-      {colors.map((c, ci) => {
-        const open = openColor === null ? ci === 0 : openColor === c.id;
+      {colors.map((c) => {
         const colorPieces = product.sizes.reduce(
           (a, size) => a + pendingQtyOf(c.id, size), 0);
         return (
-          <div className={'multi-acc' + (open ? ' is-open' : '')} key={c.id || 'none'}>
-            <button type="button" className="multi-acc-head" aria-expanded={open}
-              onClick={() => setOpenColor(open ? '__none__' : c.id)}>
+          <div className="multi-color" key={c.id || 'none'}>
+            <div className="multi-color-head">
               <span className="color-dot" style={{ background: c.hex }} />
-              <span className="multi-acc-name">{c.name || T('product.color')}</span>
-              {colorPieces > 0 ? <span className="multi-acc-count">{colorPieces}</span> : null}
-              <ChevronDown />
-            </button>
-            {open ? (
-              <div className="multi-cells">
-                {product.sizes.map((size) => {
-                  const st = stockStateOf(slug, c.id, size);
-                  const qty = pendingQtyOf(c.id, size);
-                  const blocked = st.state === 'missing' || st.state === 'inactive' || st.state === 'out';
-                  const maxSel = quantity.maxSelectable(product.offers, st.available);
-                  const failed = failedCombo && failedCombo.slug === slug &&
-                    failedCombo.colorId === c.id && String(failedCombo.size) === String(size);
-                  return (
-                    <div className={'multi-cell' + (qty > 0 ? ' is-on' : '') +
-                      (blocked ? ' is-blocked' : '') + (failed ? ' is-failed' : '')}
-                      key={String(size)}>
-                      <span className="multi-cell-size">{size}</span>
-                      <span className={'multi-cell-stock is-' + st.state}>{stockText(st)}</span>
-                      <span className="qty-stepper multi-stepper">
-                        <button type="button" className="qty-btn" aria-label="−"
-                          disabled={qty <= 0} onClick={() => stepPending(c.id, size, -1)}>−</button>
-                        <span className="qty-value" aria-live="polite">{qty}</span>
-                        <button type="button" className="qty-btn" aria-label="+"
-                          disabled={blocked || !maxSel || qty >= maxSel}
-                          onClick={() => stepPending(c.id, size, 1)}>+</button>
-                      </span>
-                      <span className="multi-cell-price">
-                        {qty > 0 ? money(priceFor(slug, qty)) : ''}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : null}
+              <span className="multi-color-name">{c.name || T('product.color')}</span>
+              {colorPieces > 0 ? <span className="multi-color-count">{colorPieces}</span> : null}
+            </div>
+            <div className="multi-cells">
+              {product.sizes.map((size) => {
+                const st = stockStateOf(slug, c.id, size);
+                const qty = pendingQtyOf(c.id, size);
+                const blocked = st.state === 'missing' || st.state === 'inactive' || st.state === 'out';
+                const maxSel = quantity.maxSelectable(product.offers, st.available);
+                const failed = failedCombo && failedCombo.slug === slug &&
+                  failedCombo.colorId === c.id && String(failedCombo.size) === String(size);
+                return (
+                  <div className={'multi-cell' + (qty > 0 ? ' is-on' : '') +
+                    (blocked ? ' is-blocked' : '') + (failed ? ' is-failed' : '')}
+                    key={String(size)} aria-disabled={blocked || undefined}>
+                    <span className="multi-cell-size">{size}</span>
+                    <span className={'multi-cell-stock is-' + st.state}>{stockText(st)}</span>
+                    <span className="qty-stepper multi-stepper">
+                      <button type="button" className="qty-btn" aria-label="−"
+                        disabled={blocked || qty <= 0} onClick={() => stepPending(c.id, size, -1)}>−</button>
+                      <span className="qty-value" aria-live="polite">{qty}</span>
+                      <button type="button" className="qty-btn" aria-label="+"
+                        disabled={blocked || !maxSel || qty >= maxSel}
+                        onClick={() => stepPending(c.id, size, 1)}>+</button>
+                    </span>
+                    <span className="multi-cell-price">
+                      {qty > 0 ? money(priceFor(slug, qty)) : ''}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         );
       })}
