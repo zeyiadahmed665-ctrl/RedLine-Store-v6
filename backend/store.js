@@ -338,11 +338,29 @@ async function getProduct(slug) {
   return { product, products, source, error };
 }
 
+/* المخزون العام المعروض للعميل (طلب المالك: Live Stock):
+   لكل variant لون×مقاس العدد المتاح فقط — available رقم لما
+   المخزون محسوب ونشط، وnull لما غير محسوب/غير متتبع (الواجهة
+   ما تعرضش رقم وما تقيّدش، والخادم المرجع النهائي). لا SKU
+   ولا حدود تنبيه ولا أي حقل داخلي بيطلع بره. */
+function publicStockOf(product) {
+  const variants = product && Array.isArray(product.variants) ? product.variants : [];
+  return variants.map((v) => ({
+    colorId: v.colorId,
+    size: v.size,
+    available: v.active !== false && !v.needsStockCount &&
+      typeof v.stock === 'number' && Number.isFinite(v.stock)
+      ? Math.max(0, Math.floor(v.stock))
+      : null
+  }));
+}
+
 module.exports = {
   STORE,
   loadStore,
   loadProducts,
   getProduct,
+  publicStockOf,
   normalizeFallback,
   slugify,
   driveToDirect,

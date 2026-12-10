@@ -4,6 +4,7 @@ import { useStore } from './StoreProvider';
 import { LinkIcon, ChevronDown } from './Icons';
 import SizeNote from './SizeNote';
 import { sortChart } from '../lib/text';
+import quantity from '../../backend/quantity.js';
 
 export function CopyLinkButton() {
   const { T, showToast } = useStore();
@@ -39,8 +40,9 @@ export function CopyLinkButton() {
 }
 
 export function OffersBlock() {
-  const { product, T, money, sel, setQty, waLink } = useStore();
+  const { product, slug, T, money, sel, setQty, waLink, stockOf } = useStore();
   if (!product || product.offers.length < 2) return null;
+  const available = stockOf(slug, sel.color, sel.size);
   const first = product.offers[0].price;
   return (
     <section className="block">
@@ -49,8 +51,10 @@ export function OffersBlock() {
         {product.offers.map((o) => {
           const save = first * o.qty - o.price;
           const label = o.qty === 1 ? T('product.qty1') : (o.qty === 2 ? T('product.qty2') : T('product.qtyN', { n: o.qty }));
+          const overStock = available !== null && Number(o.qty) > available;
           return (
-            <button type="button" key={o.qty} className={'offer' + (sel.qty === Number(o.qty) ? ' is-on' : '')}
+            <button type="button" key={o.qty} disabled={overStock}
+              className={'offer' + (sel.qty === Number(o.qty) ? ' is-on' : '') + (overStock ? ' is-off' : '')}
               data-qty={o.qty} data-price={o.price} onClick={() => setQty(o.qty)}>
               <span className="offer-radio" />
               <span className="offer-main">
@@ -115,6 +119,39 @@ export function SizesBlock({ hasChart }) {
         <ChevronDown />
       </label>
       <p className="mini-note">{T('product.sizeUnsure')} {hasChart ? T('product.sizeUnsureChart') : T('product.sizeUnsureWa')}</p>
+    </section>
+  );
+}
+
+/* اختيار الكمية بأزرار +/− بين كميات العروض الفعلية فقط،
+   مقيدة بالمتاح للمقاس/اللون المختار، مع الإجمالي الحي */
+export function QuantityBlock() {
+  const { product, slug, T, money, sel, stepSelQty, stockOf, priceFor } = useStore();
+  if (!product || !product.offers.length) return null;
+  const picked = !!(sel.color && sel.size);
+  const available = stockOf(slug, sel.color, sel.size);
+  const maxSel = quantity.maxSelectable(product.offers, available);
+  const qtys = quantity.offerQtys(product.offers);
+  const total = priceFor(slug, sel.qty);
+  const stockText = !picked
+    ? T('product.stockPick')
+    : available === null
+      ? ''
+      : available > 0
+        ? T('product.stockAvailable', { n: available })
+        : T('product.stockOut');
+  return (
+    <section className="block qty-block">
+      <div className="block-head"><h2>{T('product.qty')}</h2></div>
+      <div className="qty-stepper">
+        <button type="button" className="qty-btn" aria-label="−"
+          disabled={sel.qty <= qtys[0]} onClick={() => stepSelQty(-1)}>−</button>
+        <span className="qty-value" aria-live="polite">{sel.qty}</span>
+        <button type="button" className="qty-btn" aria-label="+"
+          disabled={!maxSel || sel.qty >= maxSel} onClick={() => stepSelQty(1)}>+</button>
+        <span className="qty-total">{T('product.qtyTotal')}: <strong>{money(total)}</strong></span>
+      </div>
+      {stockText ? <p className={'stock-line' + (picked && available === 0 ? ' is-out' : '')}>{stockText}</p> : null}
     </section>
   );
 }

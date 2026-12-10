@@ -176,6 +176,7 @@ export default function OrderForm({ govs }) {
         clearAttemptKey(); // النجاح بيقفل المحاولة: الشراء الجاي مفتاح جديد
         try { localStorage.setItem(LAST_ORDER_KEY, String(Date.now())); } catch (e3) { /* تجاهل */ }
         s.setCart([]);
+        s.refreshStock(); // المتاح الجديد من الخادم، مش خصم محلي متخمن
         setDoneId(out.id || out.orderId || '-');
         s.showToast(T('order.successTitle'));
         setTimeout(() => {
@@ -185,7 +186,8 @@ export default function OrderForm({ govs }) {
         return;
       }
       const code = out && out.error ? String(out.error) : '';
-      if (code === 'rate') fail(T('order.errRate'), true);
+      if (code === 'stock') { s.refreshStock(); fail(T('order.errStock')); }
+      else if (code === 'rate') fail(T('order.errRate'), true);
       else if (code === 'invalid') fail(T('order.errInvalid'));
       else if (code === 'busy') fail(T('order.errBusy'), true);
       else fail(T('order.failed'), true);

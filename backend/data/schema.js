@@ -58,7 +58,10 @@ const oidOrNull = { bsonType: ['objectId', 'null'] };
 const sizeType = { bsonType: ['int', 'long', 'string'] };
 
 function schema(required, properties) {
-  return { $jsonSchema: { bsonType: 'object', required, properties } };
+  /* MongoDB يرفض required فارغة في $jsonSchema — تُحذف الخاصية عند الفراغ */
+  const body = { bsonType: 'object', properties };
+  if (required && required.length) body.required = required;
+  return { $jsonSchema: body };
 }
 
 const COLLECTIONS = {

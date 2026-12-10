@@ -1,5 +1,5 @@
 'use strict';
-const { loadProducts } = require('./store');
+const { loadProducts, publicStockOf } = require('./store');
 
 // فحص سريع: افتح /api/products في المتصفح عشان تتأكد إن المنتجات شغالة
 module.exports = async function handler(req, res) {
@@ -13,7 +13,9 @@ module.exports = async function handler(req, res) {
       products: products.map((p) => ({
         slug: p.slug, title: p.title, titleEn: (p.en && p.en.title) || '', price: p.price,
         offers: p.offers, colors: p.colors.map((c) => c.name),
-        sizes: p.sizes, images: p.images.length, active: p.active !== false
+        sizes: p.sizes, images: p.images.length, active: p.active !== false,
+        // المتاح فقط لكل لون×مقاس (null = غير محسوب) — تحديث عرض المخزون بعد الطلب
+        stock: publicStockOf(p)
       }))
     };
     res.statusCode = 200;

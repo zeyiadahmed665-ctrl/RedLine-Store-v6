@@ -6,13 +6,17 @@
    ========================================================= */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import quantity from '../../backend/quantity.js';
 
 const CART_KEY = 'redline_cart_v2';
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
 
 export default function StoreProvider({ data, children }) {
-  const { store, products, lang, currency, t: dict, colors: colorMap, ordersUrl } = data;
+  const { store, lang, currency, t: dict, colors: colorMap, ordersUrl } = data;
+  /* المنتجات حالة قابلة للتحديث: بعد نجاح طلب (أو رفض مخزون)
+     بنعيد جلب المتاح من الخادم بدل تخمين خصم محلي */
+  const [products, setProducts] = useState(data.products);
   const pathname = usePathname() || '/';
 
   const T = useCallback((key, vars) => {
@@ -55,15 +59,53 @@ export default function StoreProvider({ data, children }) {
     }, 2400));
   }, []);
 
+  /* ---------- المخزون المتاح (Live Stock) ---------- */
+  /* المتاح للون×مقاس: رقم لما محسوب، وnull لما غير محسوب/
+     غير متتبع أو مفيش variant — الواجهة ما تقيّدش وقتها */
+  const stockOf = useCallback((slugX, colorId, size) => {
+    const p = productBySlug(slugX);
+    if (!p || !colorId || size === null || size === undefined) return null;
+    const hit = (p.stock || []).find((v) =>
+      v.colorId === colorId && String(v.size) === String(size));
+    return hit ? hit.available : null;
+  }, [productBySlug]);
+
+  /* إعادة جلب المتاح من الخادم (المرجع النهائي MongoDB) */
+  const refreshStock = useCallback(() => {
+    fetch('/api/products?fresh=' + Date.now(), { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((out) => {
+        if (!out || !Array.isArray(out.products)) return;
+        const bySlug = {};
+        for (const p of out.products) bySlug[p.slug] = p.stock || [];
+        setProducts((prev) => prev.map((p) =>
+          bySlug[p.slug] ? { ...p, stock: bySlug[p.slug] } : p));
+      })
+      .catch(() => { /* العرض القديم يفضل، والخادم بيحسم عند الطلب */ });
+  }, []);
+
   /* ---------- اختيارات المنتج ---------- */
   const [sel, setSel] = useState({
     qty: product && product.offers[0] ? Number(product.offers[0].qty) : 1,
     color: null, colorName: '', size: null
   });
-  const setQty = (qty) => setSel((s) => ({ ...s, qty: Number(qty) }));
-  const setColor = (id, name) => setSel((s) => ({ ...s, color: id, colorName: name }));
+  /* الكمية دايمًا كمية عرض حقيقية لا تتجاوز المتاح المعروف */
+  const clampSelQty = (s) => {
+    if (!product) return s;
+    const available = stockOf(slug, s.color, s.size);
+    const clamped = quantity.clampQty(product.offers, available, s.qty);
+    return { ...s, qty: clamped || quantity.offerQtys(product.offers)[0] || 1 };
+  };
+  const setQty = (qty) => setSel((s) => clampSelQty({ ...s, qty: Number(qty) }));
+  const stepSelQty = (dir) => setSel((s) => {
+    if (!product) return s;
+    const available = stockOf(slug, s.color, s.size);
+    const next = quantity.stepQty(product.offers, available, s.qty, dir);
+    return next ? { ...s, qty: next } : s;
+  });
+  const setColor = (id, name) => setSel((s) => clampSelQty({ ...s, color: id, colorName: name }));
   const sizeTokenOf = (size) => (/^\d+$/.test(String(size).trim()) ? Number(size) : String(size).trim().toUpperCase());
-  const setSize = (size) => setSel((s) => ({ ...s, size: sizeTokenOf(size) }));
+  const setSize = (size) => setSel((s) => clampSelQty({ ...s, size: sizeTokenOf(size) }));
 
   /* ---------- السلة (محفوظة في localStorage) ---------- */
   const [cart, setCart] = useState([]);
@@ -98,6 +140,11 @@ export default function StoreProvider({ data, children }) {
     if (!sel.color) { showToast(T('toast.pickColor')); return false; }
     if (!sel.size) { showToast(T('toast.pickSize')); return false; }
     if (!product) return false;
+    const available = stockOf(slug, sel.color, sel.size);
+    if (available !== null && Number(sel.qty) > available) {
+      showToast(available > 0 ? T('toast.stockMax', { n: available }) : T('product.stockOut'));
+      return false;
+    }
     const idx = cart.findIndex((l) => l.slug === slug && l.color === sel.color && String(l.size) === String(sel.size));
     const maxQty = maxQtyOf(slug);
     if (idx > -1) {
@@ -121,6 +168,8 @@ export default function StoreProvider({ data, children }) {
     if (act === 'plus') {
       const next = Number(line.qty) + 1;
       const maxQty = maxQtyOf(line.slug);
+      const available = stockOf(line.slug, line.color, line.size);
+      if (available !== null && next > available) { showToast(T('toast.stockMax', { n: available })); return; }
       if (next > maxQty || !priceFor(line.slug, next)) { showToast(T('toast.maxQtyShort', { n: maxQty })); return; }
       setCart(cart.map((l, k) => (k === i ? { ...l, qty: next } : l)));
     } else if (act === 'minus') {
@@ -162,7 +211,7 @@ export default function StoreProvider({ data, children }) {
   const value = {
     store, lang, products, ordersUrl, pageType, slug, product,
     T, money, link, priceFor, productBySlug, colorLabel, lineTitle,
-    sel, setQty, setColor, setSize,
+    sel, setQty, stepSelQty, setColor, setSize, stockOf, refreshStock,
     cart, setCart, cartCount, cartTotal, addToCart, changeLine, currentLines,
     drawerShown, drawerOn, openDrawer, closeDrawer,
     sizeModal, setSizeModal,

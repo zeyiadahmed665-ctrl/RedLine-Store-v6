@@ -496,6 +496,20 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
   cursor:pointer;color:var(--ink);
 }
 .qty span{font-size:13px;font-weight:700;min-width:16px;text-align:center}
+.qty-stepper{display:flex;align-items:center;gap:12px}
+.qty-btn{
+  width:38px;height:38px;border-radius:10px;
+  border:1.5px solid var(--line);background:#fff;
+  font-size:19px;font-weight:700;line-height:1;
+  cursor:pointer;color:var(--ink);
+}
+.qty-btn:disabled{opacity:.35;cursor:not-allowed}
+.qty-value{font-size:17px;font-weight:900;min-width:26px;text-align:center}
+.qty-total{margin-inline-start:auto;font-size:14px;color:var(--muted)}
+.qty-total strong{color:var(--ink);font-weight:900}
+.stock-line{font-size:13px;font-weight:700;color:#0f7a3d;margin:9px 0 0}
+.stock-line.is-out{color:var(--red)}
+.offer.is-off{opacity:.45;cursor:not-allowed}
 .cart-remove{
   background:none;border:0;color:#a1a1aa;
   font-size:11px;cursor:pointer;text-decoration:underline;
