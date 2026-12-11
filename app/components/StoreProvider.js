@@ -36,8 +36,7 @@ export default function StoreProvider({ data, children }) {
     const p = productBySlug(slug);
     if (!p) return 0;
     // نفس قاعدة السيرفر: عرض بنفس الكمية بالظبط، وإلا 0 (مفيش رجوع لسعر القطعة)
-    const hit = p.offers.find((o) => Number(o.qty) === Number(qty));
-    return hit && Number(hit.price) > 0 ? Number(hit.price) : 0;
+return quantity.priceForQty(p.offers, qty);
   }, [productBySlug]);
 
   /* ---------- الصفحة الحالية ---------- */
@@ -138,6 +137,8 @@ export default function StoreProvider({ data, children }) {
     const st = stockStateOf(slug, colorId, size);
     if (st.state === 'missing' || st.state === 'inactive') return;
     const cur = pendingQtyOf(colorId, size);
+    const totalPending = Object.values(pending).reduce((a,b)=>a+Number(b||0),0);
+    if (dir > 0 && totalPending >= Number(sel.qty || 1)) { showToast('وصلت للكمية اللي اخترتها فوق: ' + sel.qty); return; }
     const next = quantity.stepCellQty(product.offers, st.available, cur, dir);
     if (next === cur) {
       if (dir > 0) showToast(st.available !== null && cur >= st.available
