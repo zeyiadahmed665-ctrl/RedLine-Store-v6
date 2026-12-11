@@ -42,7 +42,17 @@ test('close: Escape = requestClose, 3-option in-editor dialog, no window.confirm
   // فشل التحقق: apply ترجع false والمحرر يفضل مفتوح بالتعديلات
   assert.match(editorSrc, /return false;/);
   assert.match(editorSrc, /onClick=\{\(\) => \{ apply\(\); \}\}>طبّق واقفل/);
-  assert.match(legacySrc, /e\.key === 'Escape'.*closeEditor\(\)/);
+  // اللوحة القديمة: Escape و× وإلغاء والخلفية كلها نفس requestCloseEditor،
+  // وحوار داخل النافذة بدل confirm (المحجوب في الأتمتة)، وبلا تمرير حدث النقر كـforce
+  assert.match(legacySrc, /e\.key === 'Escape'.*requestCloseEditor\(\)/);
+  assert.match(legacySrc, /\$\('dlgClose'\)\.addEventListener\('click', requestCloseEditor\)/);
+  assert.match(legacySrc, /\$\('dlgCancel'\)\.addEventListener\('click', requestCloseEditor\)/);
+  assert.doesNotMatch(legacySrc, /addEventListener\('click', closeEditor\)/);
+  assert.match(legacySrc, /id="closePrompt"/);
+  assert.match(legacySrc, /طبّق واقفل/);
+  assert.match(legacySrc, /اقفل دون تطبيق/);
+  assert.match(legacySrc, /ارجع للتعديل/);
+  assert.doesNotMatch(legacySrc, /!confirm\('في تعديلات في المحرر/);
 });
 
 function mockReq(action, body, cookie) {

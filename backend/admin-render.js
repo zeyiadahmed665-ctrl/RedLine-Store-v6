@@ -85,6 +85,9 @@ button{font-family:inherit}
 .dlg-head h2{font-size:16px;margin:0;font-weight:900;flex:1}
 .dlg-body{padding:14px 16px}
 .dlg-foot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;position:sticky;bottom:0;background:#fff;border-radius:0 0 16px 16px}
+.close-prompt{display:none;padding:12px 16px;border-top:1px solid var(--line);background:#fff7ed;gap:10px;align-items:center;flex-wrap:wrap}
+.close-prompt.on{display:flex}
+.close-prompt span{flex:1;font-weight:700}
 .f{margin-bottom:12px}
 .f > label{display:block;font-size:12.5px;font-weight:800;color:var(--ink2);margin-bottom:5px}
 .f input[type=text],.f input[type=number],.f textarea,.f select{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:10px 12px;font-family:inherit;font-size:14px;background:#fff;color:var(--ink)}
@@ -236,6 +239,12 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
       <button class="btn btn-ghost btn-sm" id="dlgClose" type="button">✕</button>
     </div>
     <div class="dlg-body" id="dlgBody"></div>
+    <div class="close-prompt" id="closePrompt">
+      <span>في تعديلات في المحرر مش مطبقة</span>
+      <button class="btn btn-primary btn-sm" id="closeApply" type="button">طبّق واقفل</button>
+      <button class="btn btn-ghost btn-sm" id="closeDiscard" type="button">اقفل دون تطبيق</button>
+      <button class="btn btn-ghost btn-sm" id="closeBack" type="button">ارجع للتعديل</button>
+    </div>
     <div class="dlg-foot">
       <button class="btn btn-ghost" id="dlgCancel" type="button">إلغاء</button>
       <button class="btn btn-primary" id="dlgSave" type="button">تمام</button>
@@ -512,14 +521,17 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     if (!state.work.offers || !state.work.offers.length) state.work.offers = [{qty:1,price:Number(state.work.price)||0}];
     $('dlgTitle').textContent = i >= 0 ? 'تعديل المنتج' : 'منتج جديد';
     $('dlgBody').innerHTML = editorHtml(state.work);
+    $('closePrompt').classList.remove('on');
     $('ov').classList.add('on');
     bindEditor();
     state.editorDirty = false;
   }
   function closeEditor(force){
-    if (!force && state.editorDirty && !confirm('في تعديلات في المحرر مش مطبقة — تقفل وتضيّعها؟')) return;
+    if (!force && state.editorDirty) { $('closePrompt').classList.add('on'); return; }
+    $('closePrompt').classList.remove('on');
     $('ov').classList.remove('on'); state.idx = -1; state.work = null; state.editorDirty = false;
   }
+  function requestCloseEditor(){ closeEditor(false); }
 
   function editorHtml(p){
     var price2 = '', price3 = '';
@@ -778,10 +790,13 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
 
   /* ---------- أحداث ---------- */
   $('addBtn').addEventListener('click', function(){ openEditor(-1); });
-  $('dlgClose').addEventListener('click', closeEditor);
-  $('dlgCancel').addEventListener('click', closeEditor);
-  $('ov').addEventListener('click', function(e){ if (e.target === this) closeEditor(); });
-  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && $('ov').classList.contains('on')) closeEditor(); });
+  $('dlgClose').addEventListener('click', requestCloseEditor);
+  $('dlgCancel').addEventListener('click', requestCloseEditor);
+  $('ov').addEventListener('click', function(e){ if (e.target === this) requestCloseEditor(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && $('ov').classList.contains('on')) requestCloseEditor(); });
+  $('closeApply').addEventListener('click', function(){ $('closePrompt').classList.remove('on'); $('dlgSave').click(); });
+  $('closeDiscard').addEventListener('click', function(){ closeEditor(true); });
+  $('closeBack').addEventListener('click', function(){ $('closePrompt').classList.remove('on'); });
 
   $('dlgSave').addEventListener('click', function(){
     var offerFields = [['fPrice2', 'سعر قطعتين'], ['fPrice3', 'سعر 3 قطع']];

@@ -152,6 +152,7 @@ function buildPanel(product, rows) {
   doc.addWithId('dlgTitle');
   const dlgBody = doc.addWithId('dlgBody');
   doc.addWithId('ov');
+  doc.addWithId('closePrompt');
 
   const field = (id, v, checked) => doc.addWithId(id, new FakeElement({}, v, checked));
   field('fTitle', product.title);
