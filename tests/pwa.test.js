@@ -9,9 +9,16 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const pngSize = (p) => {
-  const b = fs.readFileSync(path.join(root, p));
-  assert.equal(b.toString('ascii', 1, 4), 'PNG', p + ' is a PNG');
+const { EMBEDDED_PNGS } = require('../backend/embedded-pngs.js');
+const EMBEDDED_BY_SRC = {
+  '/assets/img/pwa/icon-192.png': 'icon192',
+  '/assets/img/pwa/icon-512.png': 'icon512',
+  '/assets/img/pwa/icon-maskable-512.png': 'iconMaskable512',
+  '/assets/img/pwa/apple-touch-icon.png': 'appleTouchIcon',
+};
+const pngSize = (src) => {
+  const b = Buffer.from(EMBEDDED_PNGS[EMBEDDED_BY_SRC[src]], 'base64');
+  assert.equal(b.toString('ascii', 1, 4), 'PNG', src + ' is a PNG');
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 };
 
@@ -41,11 +48,11 @@ test('manifest icons exist at declared sizes + apple touch icon', () => {
   for (const file of ['public/admin.webmanifest', 'public/manifest.webmanifest']) {
     const m = JSON.parse(read(file));
     for (const icon of m.icons) {
-      const [w, h] = pngSize('public' + icon.src);
+      const [w, h] = pngSize(icon.src);
       assert.equal(w + 'x' + h, icon.sizes, icon.src);
     }
   }
-  assert.deepEqual(pngSize('public/assets/img/pwa/apple-touch-icon.png'), [180, 180]);
+  assert.deepEqual(pngSize('/assets/img/pwa/apple-touch-icon.png'), [180, 180]);
 });
 
 test('admin route manifest wins over storefront manifest', () => {
