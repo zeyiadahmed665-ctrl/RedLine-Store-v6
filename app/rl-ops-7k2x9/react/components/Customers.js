@@ -19,7 +19,7 @@ export default function Customers({ ordersDb, orders }) {
   if (!ordersDb) {
     return (
       <>
-        <div className="banner" style={{ background: '#fff' }}>
+        <div className="banner">
           بيانات العملاء بتتشتق من الطلبات المسجلة، وتسجيل الطلبات في قاعدة البيانات مش متظبط لسه (MongoDB).
         </div>
       </>
@@ -28,7 +28,7 @@ export default function Customers({ ordersDb, orders }) {
   if (!Array.isArray(orders) || !orders.length) {
     return (
       <>
-        <div className="banner" style={{ background: '#fff' }}>مفيش طلبات لسه، فمفيش عملاء يتعرضوا. العملاء بيظهروا هنا تلقائيًا من الطلبات المسجلة.</div>
+        <div className="banner">مفيش طلبات لسه، فمفيش عملاء يتعرضوا. العملاء بيظهروا هنا تلقائيًا من الطلبات المسجلة.</div>
       </>
     );
   }
@@ -37,7 +37,7 @@ export default function Customers({ ordersDb, orders }) {
   if (!customers.length) {
     return (
       <>
-        <div className="banner" style={{ background: '#fff' }}>مفيش عملاء قابلين للاشتقاق من الطلبات الحالية.</div>
+        <div className="banner">مفيش عملاء قابلين للاشتقاق من الطلبات الحالية.</div>
       </>
     );
   }

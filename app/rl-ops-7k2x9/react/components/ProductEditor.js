@@ -262,7 +262,7 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
                     ) : null}
                   </span>
                 </div>
-              )) : <span style={{ fontSize: 12, color: '#71717a' }}>مفيش صور لسه</span>}
+              )) : <span style={{ fontSize: 12, color: 'var(--muted)' }}>مفيش صور لسه</span>}
             </div>
             <label className="upload">
               ＋ أضف صور
@@ -311,7 +311,7 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
                   />
                   <button className="btn btn-ghost btn-sm" type="button" onClick={() => structural((w) => { w.colors.splice(k, 1); })}>✕</button>
                 </div>
-              )) : <span style={{ fontSize: 12, color: '#71717a' }}>مفيش ألوان</span>}
+              )) : <span style={{ fontSize: 12, color: 'var(--muted)' }}>مفيش ألوان</span>}
             </div>
             <button className="btn btn-ghost btn-sm" type="button" style={{ marginTop: 8 }}
               onClick={() => structural((w) => { w.colors.push({ name: '', hex: '#888888' }); })}>

@@ -46,7 +46,7 @@ export default function LoginForm({ onSuccess }) {
   return (
     <div className="login">
       <div className="box">
-        <div className="mark">R</div>
+        <img className="login-logo" src="/assets/img/logo-white.png" alt="RedLine" />
         <h1>لوحة تحكم RedLine</h1>
         <p>ادخل بكلمة السر عشان تعدل المنتجات</p>
         {setupMissing ? (
@@ -69,7 +69,7 @@ export default function LoginForm({ onSuccess }) {
           </button>
         </form>
         <p style={{ marginTop: 14 }}>
-          <a href="/" style={{ color: '#71717a', fontSize: 12 }}>رجوع للموقع</a>
+          <a href="/" className="back" style={{ fontSize: 12 }}>رجوع للموقع</a>
         </p>
       </div>
     </div>

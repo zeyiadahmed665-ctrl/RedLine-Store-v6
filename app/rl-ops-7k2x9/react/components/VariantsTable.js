@@ -81,7 +81,7 @@ export default function VariantsTable({ variants, colors, onVariantChange, onRem
                         <>
                           <span className="chip ok">اتعدّ</span>
                           {v.stockCountedAt ? (
-                            <div style={{ fontSize: 10.5, color: '#71717a' }}>{String(v.stockCountedAt).slice(0, 10)}</div>
+                            <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>{String(v.stockCountedAt).slice(0, 10)}</div>
                           ) : null}
                         </>
                       )}
@@ -103,7 +103,7 @@ export default function VariantsTable({ variants, colors, onVariantChange, onRem
           </table>
         </div>
       ) : (
-        <div style={{ fontSize: 12, color: '#71717a' }}>مفيش متغيرات لسه — ولّد التركيبات من الألوان والمقاسات.</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>مفيش متغيرات لسه — ولّد التركيبات من الألوان والمقاسات.</div>
       )}
       <button className="btn btn-ghost btn-sm" type="button" onClick={onGenerate} style={{ marginTop: 8 }}>
         ＋ توليد التركيبات الناقصة

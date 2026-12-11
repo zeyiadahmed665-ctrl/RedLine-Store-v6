@@ -22,6 +22,7 @@ import Reports from './Reports';
 import { fetchOrders, updateOrderStatus } from '../lib/adminApi';
 import { statusCounts, ORDER_STATUSES } from '../lib/stats';
 import StatusChip from './StatusChip';
+import WelcomeBanner from './WelcomeBanner';
 
 /* رسائل رفض تغيير الحالة بالعربي حسب كود خطأ الخادم */
 const STATUS_ERROR_TEXT = {
@@ -35,9 +36,9 @@ const STATUS_ERROR_TEXT = {
 };
 
 const NAV = [
-  { key: 'dashboard', label: 'لوحة التحكم', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  { key: 'dashboard', label: 'لوحة التحكم', icon: 'M12 3 4 7v10l8 4 8-4V7l-8-4ZM4 7l8 4 8-4M12 11v10' },
   { key: 'products', label: 'المنتجات', icon: 'M12 3 4 7v10l8 4 8-4V7l-8-4ZM4 7l8 4 8-4M12 11v10' },
-  { key: 'orders', label: 'الأوردرات', icon: 'M3 4h2l2.4 11.2A2 2 0 0 0 9.4 17h7.9a2 2 0 0 0 2-1.6L20.6 8H6.1M10 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM17.5 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z' },
+  { key: 'orders', label: 'الأوردرات', icon: 'M8 3h8l1 2h3v16H4V5h3l1-2ZM8 3a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2M8 11h8M8 15h5' },
   { key: 'customers', label: 'العملاء', icon: 'M16 19a5 5 0 0 0-8 0M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19 19a4 4 0 0 0-3-3.7M17.5 4.3a3.5 3.5 0 0 1 0 6.4' },
   { key: 'reports', label: 'التقارير', icon: 'M4 20V10M10 20V4M16 20v-7M21 20H3' }
 ];
@@ -59,6 +60,7 @@ export default function Dashboard({
   const [section, setSection] = useState('dashboard');
   const [orders, setOrders] = useState(null);
   const [ordersFailed, setOrdersFailed] = useState(false);
+  const [sideOpen, setSideOpen] = useState(false);
 
   const loadOrders = useCallback(async () => {
     try {
@@ -98,6 +100,9 @@ export default function Dashboard({
     }
   }, [saveError]);
 
+  const pendingCount = ordersDb && Array.isArray(orders) ? statusCounts(orders).pending || 0 : 0;
+  const goSection = (key) => { setSection(key); setSideOpen(false); };
+
   const storageBanner = storage === 'mongodb' ? (
     <div className="banner ok"><b>قاعدة البيانات متصلة:</b> المنتجات والطلبات والصور بتتحفظ في MongoDB.</div>
   ) : storage === 'none' || storage === 'local' ? (
@@ -105,11 +110,12 @@ export default function Dashboard({
   ) : null;
 
   return (
-    <div className="shell">
+    <div className={'shell' + (sideOpen ? ' side-open' : '')}>
+      <button type="button" className="side-scrim" aria-label="اقفل القائمة" onClick={() => setSideOpen(false)} />
       <aside className="sidebar">
         <div className="side-brand">
-          <span className="side-mark">R</span>
-          <span className="side-name">Red<b>Line</b><small>Admin Panel</small></span>
+          <img className="side-logo" src="/assets/img/logo-white.png" alt="RedLine" />
+          <small>Admin Panel · لوحة التحكم</small>
         </div>
         <nav className="side-nav">
           {NAV.map((item) => (
@@ -117,7 +123,7 @@ export default function Dashboard({
               key={item.key}
               type="button"
               className={'side-item' + (section === item.key ? ' on' : '')}
-              onClick={() => setSection(item.key)}
+              onClick={() => goSection(item.key)}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d={item.icon} />
@@ -131,38 +137,69 @@ export default function Dashboard({
               ) : null}
             </button>
           ))}
+          <button type="button" className="side-item logout" onClick={onLogout}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3" />
+            </svg>
+            <span>تسجيل الخروج</span>
+          </button>
         </nav>
         <div className="side-foot">
-          <a className="side-link" href="/" target="_blank" rel="noopener">افتح الموقع ↗</a>
-          <button className="side-link" type="button" onClick={onLogout}>تسجيل الخروج</button>
+          <a className="help-card" href="/" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 13a8 8 0 0 1 16 0M3 16a2 2 0 0 1 2-2h1v6H5a2 2 0 0 1-2-2v-2Zm18 0a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2v-2ZM19 20a3 3 0 0 1-3 2h-3" />
+            </svg>
+            <b>محتاج مساعدة؟</b>
+            <span>افتح المتجر <i>←</i></span>
+          </a>
         </div>
       </aside>
 
       <div className="main">
         <div className="main-head">
+          <button type="button" className="burger" aria-label="القائمة" onClick={() => setSideOpen(true)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
           <h1>{TITLES[section]}</h1>
           <span className="tag">لوحة التحكم</span>
+          <img className="head-logo" src="/assets/img/logo-white.png" alt="RedLine" />
           <span className="sp" />
           {dirty ? <span className="tag warn">في تعديلات مش محفوظة</span> : null}
+          <button type="button" className="bell" aria-label="طلبات لسه ما اتسلمتش" title="طلبات لسه ما اتسلمتش" onClick={() => goSection('orders')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9ZM10 20a2.2 2.2 0 0 0 4 0" />
+            </svg>
+            {pendingCount ? <span className="n">{pendingCount}</span> : null}
+          </button>
+          <span className="admin-chip">
+            <span className="ava" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="8" r="3.6" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+            </span>
+            <span className="who">Admin</span>
+            <span className="chev">▾</span>
+          </span>
         </div>
 
         <div className="content">
-          {storageBanner}
+          {section !== 'dashboard' ? storageBanner : null}
 
           {section === 'dashboard' ? (
             <>
+              <WelcomeBanner />
               {!ordersDb ? (
-                <div className="banner" style={{ background: '#fff' }}>
+                <div className="banner">
                   أرقام المبيعات والعملاء والأوردرات بتتحسب من الطلبات المسجلة في قاعدة البيانات — تسجيل الطلبات مش متظبط لسه (MongoDB)، فالأقسام دي هتظهر فاضية لحد ما يتربط.
                 </div>
               ) : null}
               <StatsCards products={products} ordersDb={ordersDb} orders={orders} />
+              {storageBanner}
               {ordersDb && orders === null ? (
-                <div className="banner" style={{ background: '#fff' }}>بيحمل بيانات الطلبات...</div>
+                <div className="banner">بيحمل بيانات الطلبات...</div>
               ) : (
                 <>
+                  <SalesChart orders={ordersDb ? orders : null} />
                   <div className="dash-grid">
-                    <SalesChart orders={ordersDb ? orders : null} />
+                    <LatestOrders orders={ordersDb ? orders : null} onOpenOrders={() => goSection('orders')} />
                     <TopProducts orders={ordersDb ? orders : null} products={products} />
                   </div>
                   {ordersDb && Array.isArray(orders) && orders.length ? (
@@ -178,7 +215,6 @@ export default function Dashboard({
                       </div>
                     </div>
                   ) : null}
-                  <LatestOrders orders={ordersDb ? orders : null} onOpenOrders={() => setSection('orders')} />
                 </>
               )}
             </>
@@ -219,6 +255,24 @@ export default function Dashboard({
           ) : null}
         </div>
       </div>
+
+      <nav className="bottom-nav" aria-label="تنقل الأدمن">
+        {NAV.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={'bn-item' + (section === item.key ? ' on' : '')}
+            onClick={() => goSection(item.key)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d={item.icon} />
+            </svg>
+            <span>{item.label}</span>
+            {item.key === 'orders' && pendingCount ? <span className="bn-badge">{pendingCount}</span> : null}
+            {item.key === 'products' && dirty ? <span className="bn-badge">!</span> : null}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

@@ -78,7 +78,7 @@ export default function Orders({ ordersDb, orders, failed, onReload, onStatusCha
   if (!ordersDb) {
     return (
       <>
-        <div className="banner" style={{ background: '#fff' }}>
+        <div className="banner">
           تسجيل الطلبات في قاعدة البيانات مش متظبط لسه. بعد ما تعمل إعداد MongoDB (دليل <b>docs/guide-db-ar.md</b>) الطلبات هتظهر هنا وتقدر تحمّلها Excel.
         </div>
       </>
@@ -139,11 +139,11 @@ export default function Orders({ ordersDb, orders, failed, onReload, onStatusCha
       {failed ? (
         <div className="banner">معرفناش نجيب الطلبات — جرب تحديث.</div>
       ) : orders === null ? (
-        <div className="banner" style={{ background: '#fff' }}>بيحمل...</div>
+        <div className="banner">بيحمل...</div>
       ) : !orders.length ? (
-        <div className="banner" style={{ background: '#fff' }}>مفيش طلبات لسه. أول ما حد يطلب من الموقع هيظهر هنا.</div>
+        <div className="banner">مفيش طلبات لسه. أول ما حد يطلب من الموقع هيظهر هنا.</div>
       ) : !filtered.length ? (
-        <div className="banner" style={{ background: '#fff' }}>مفيش طلبات مطابقة للبحث أو التصفية الحالية.</div>
+        <div className="banner">مفيش طلبات مطابقة للبحث أو التصفية الحالية.</div>
       ) : (
         <div className="oscroll">
           <table className="otable">
@@ -159,7 +159,7 @@ export default function Orders({ ordersDb, orders, failed, onReload, onStatusCha
                     <tr key={key} className={open ? 'orow open' : 'orow'}>
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <b>{o.orderId}</b><br />
-                        <span style={{ fontSize: 11, color: '#71717a' }}>{fmtWhen(o.at)}</span>
+                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>{fmtWhen(o.at)}</span>
                       </td>
                       <td>
                         {o.name || ''}<br />

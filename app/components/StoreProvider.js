@@ -7,6 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import quantity from '../../backend/quantity.js';
+import cardAdd from '../../backend/card-add.js';
 
 const CART_KEY = 'redline_cart_v2';
 const Ctx = createContext(null);
@@ -245,6 +246,30 @@ export default function StoreProvider({ data, children }) {
     return true;
   };
 
+  /* زر كارت الرئيسية: يضيف فقط لو تركيبة واحدة قابلة للبيع
+     بلا غموض؛ غير كده يرجع choose والواجهة تفتح المنتج. */
+  const addFromCard = (cardSlug) => {
+    const p = productBySlug(cardSlug);
+    if (!p) return 'choose';
+    const decision = cardAdd.decideCardAdd(p, cart, (colorId, size) =>
+      stockStateOf(cardSlug, colorId, size));
+    if (decision.action === 'choose') return 'choose';
+    if (decision.action === 'blocked') {
+      showToast(decision.reason === 'stock' && decision.available !== null
+        ? T('toast.stockMax', { n: decision.available }) : T('toast.qtyNA'));
+      return 'blocked';
+    }
+    const line = {
+      slug: cardSlug, title: p.title, color: decision.colorId,
+      colorName: decision.colorName, size: decision.size, qty: decision.nextQty
+    };
+    const idx = cart.findIndex((l) => l.slug === cardSlug &&
+      l.color === decision.colorId && String(l.size) === String(decision.size));
+    setCart(idx > -1 ? cart.map((l, i) => (i === idx ? line : l)) : [...cart, line]);
+    showToast(T('toast.added'));
+    return 'added';
+  };
+
   /* إضافة كل الاختيارات المعلقة للسلة: الكل أو لا شيء،
      وعند فشل تركيبة تفضل الاختيارات مكانها مع رسالة باسمها */
   const addAllToCart = () => {
@@ -363,7 +388,7 @@ export default function StoreProvider({ data, children }) {
     pending, pendingQtyOf, stepPending, pendingLines, clearPending, clearPendingFor, addAllToCart,
     failedCombo, setFailedCombo,
     cart, setCart, cartCount, cartTotal, isPricedLine, cartIssuesList,
-    addToCart, changeLine, currentLines, checkoutLines,
+    addToCart, addFromCard, changeLine, currentLines, checkoutLines,
     drawerShown, drawerOn, openDrawer, closeDrawer,
     sizeModal, setSizeModal,
     toast, showToast, waLink, inquiryLink

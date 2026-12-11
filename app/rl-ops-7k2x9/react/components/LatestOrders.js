@@ -35,7 +35,7 @@ export default function LatestOrders({ orders, onOpenOrders }) {
                     <td>{o.name || ''}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{fmtMoney(o.total)} ج.م</td>
                     <td><StatusChip order={o} /></td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: 11.5, color: '#71717a' }}>{when}</td>
+                    <td style={{ whiteSpace: 'nowrap', fontSize: 11.5, color: 'var(--muted)' }}>{when}</td>
                   </tr>
                 );
               })}

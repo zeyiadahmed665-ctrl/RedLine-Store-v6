@@ -51,7 +51,7 @@ export default function Reports({ ordersDb, orders }) {
   if (!ordersDb) {
     return (
       <>
-        <div className="banner" style={{ background: '#fff' }}>
+        <div className="banner">
           التقارير بتتحسب من الطلبات المسجلة، وتسجيل الطلبات في قاعدة البيانات مش متظبط لسه (MongoDB).
         </div>
       </>
@@ -60,7 +60,7 @@ export default function Reports({ ordersDb, orders }) {
   if (!Array.isArray(orders)) {
     return (
       <>
-        <div className="banner" style={{ background: '#fff' }}>بيحمل...</div>
+        <div className="banner">بيحمل...</div>
       </>
     );
   }
@@ -101,7 +101,7 @@ export default function Reports({ ordersDb, orders }) {
       </div>
 
       {!orders.length ? (
-        <div className="banner" style={{ background: '#fff' }}>مفيش طلبات مسجلة لسه، فمفيش أرقام تتعرض في التقارير.</div>
+        <div className="banner">مفيش طلبات مسجلة لسه، فمفيش أرقام تتعرض في التقارير.</div>
       ) : (
         <>
           <div className="stats dash">

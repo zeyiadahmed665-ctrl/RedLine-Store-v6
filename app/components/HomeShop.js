@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import SafeImg from './SafeImg';
 import { useStore } from './StoreProvider';
-import { SearchIcon, SlidersIcon, HeartIcon } from './Icons';
+import { SearchIcon, SlidersIcon, HeartIcon, CartIcon } from './Icons';
 
 const FAV_KEY = 'redline_favs_v1';
 const SORTS = ['none', 'asc', 'desc'];
 
 export default function HomeShop({ items, countLabel }) {
-  const { T } = useStore();
+  const { T, addFromCard } = useStore();
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('none');
   const [favs, setFavs] = useState([]);
@@ -42,7 +42,7 @@ export default function HomeShop({ items, countLabel }) {
   const sortLabel = sort === 'asc' ? T('home.sortAsc') : (sort === 'desc' ? T('home.sortDesc') : '');
 
   return (
-    <section className="block shop">
+    <section className="block shop" id="products">
       <div className="block-head"><h2>{T('home.products')}</h2><span className="hint">{countLabel}</span></div>
 
       <div className="shop-tools">
@@ -72,6 +72,9 @@ export default function HomeShop({ items, countLabel }) {
                     <span className="card-cta">{T('home.view')}</span>
                   </div>
                 </Link>
+                <button className="card-add-btn" type="button" onClick={() => {
+                  if (addFromCard(p.slug) === 'choose') window.location.href = p.href;
+                }}><CartIcon />{T('product.add')}</button>
                 <button className={'fav-btn' + (on ? ' is-on' : '')} type="button" aria-pressed={on}
                   aria-label={on ? T('home.unfav') : T('home.fav')} onClick={() => toggleFav(p.slug)}>
                   <HeartIcon />

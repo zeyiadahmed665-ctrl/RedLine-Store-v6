@@ -31,7 +31,10 @@ const DICT = {
     'cart.unpricedLine': 'الكمية {qty} مش من كميات العروض الحالية — عدّل الكمية أو احذف السطر',
     'cart.totalIncomplete': 'الإجمالي غير مكتمل',
 
-    'home.products': 'المنتجات',
+    'nav.home': 'الرئيسية',
+    'nav.order': 'اطلب الآن',
+    'nav.whatsapp': 'واتساب',
+    'home.products': 'منتجاتنا',
     'home.countOne': '{n} منتج',
     'home.countMany': '{n} منتجات',
     'home.view': 'شوف المنتج',
@@ -221,7 +224,10 @@ const DICT = {
     'cart.unpricedLine': 'Quantity {qty} is not one of the current offer quantities — adjust the quantity or remove the line',
     'cart.totalIncomplete': 'Total incomplete',
 
-    'home.products': 'Products',
+    'nav.home': 'Home',
+    'nav.order': 'Order now',
+    'nav.whatsapp': 'WhatsApp',
+    'home.products': 'Our Products',
     'home.countOne': '{n} product',
     'home.countMany': '{n} products',
     'home.view': 'View product',
