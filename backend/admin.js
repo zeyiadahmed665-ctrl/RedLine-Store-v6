@@ -44,7 +44,7 @@ function withEffectiveDefaults(p) {
 const BUNDLED = require('../data/products.json');
 
 const MAX_PRODUCTS = 60;
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 1024 * 1024;
 
 function queryOf(req) {
   let out = {};
