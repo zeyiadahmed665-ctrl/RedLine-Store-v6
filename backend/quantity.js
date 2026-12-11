@@ -145,8 +145,28 @@ function resolveCartPending(cart, pending, validate) {
   };
 }
 
+/* كمية مسعّرة = كمية عرض فعلية بسعر موجب (نفس قاعدة الخادم) */
+function isPricedQty(offers, qty) {
+  return offerQtys(offers).includes(Number(qty));
+}
+
+/* سطور سلة قديمة كميتها لم تعد من كميات العروض: تُعلَّم
+   للعرض والتحذير فقط — السطور نفسها لا تُحذف ولا تُعدَّل،
+   والعميل يصلّح الكمية أو يحذف السطر بنفسه.
+   offersOf(line) ترجع عروض منتج السطر الحالية. */
+function cartIssues(lines, offersOf) {
+  const issues = [];
+  for (const line of Array.isArray(lines) ? lines : []) {
+    if (!line) continue;
+    if (!isPricedQty(offersOf ? offersOf(line) : [], line.qty)) {
+      issues.push({ ...line, reason: 'unpriced-quantity' });
+    }
+  }
+  return issues;
+}
+
 module.exports = {
   offerQtys, selectableQtys, maxSelectable, clampQty, stepQty,
   stepCellQty, lineKeyOf, mergeIdenticalLines, canonicalLines, cartMergeCheck,
-  resolveCartPending
+  resolveCartPending, isPricedQty, cartIssues
 };

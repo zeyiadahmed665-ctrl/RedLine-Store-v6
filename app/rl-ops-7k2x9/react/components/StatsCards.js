@@ -11,6 +11,7 @@
    في كارت لوحده تحت الكروت دي في قسم لوحة التحكم.
    ========================================================= */
 import { totalSales, uniqueCustomerKeys, salesLastNDays, fmtMoney } from '../lib/stats';
+import { isProductObject } from '../lib/variantUtils';
 
 function MiniBars({ days, field }) {
   const max = Math.max.apply(null, days.map((d) => d[field]).concat([0]));
@@ -42,31 +43,35 @@ function Icon({ kind }) {
 }
 
 export default function StatsCards({ products, ordersDb, orders }) {
-  const totalProducts = products.length;
-  const activeProducts = products.filter((p) => p.active !== false).length;
+  const list = Array.isArray(products) ? products : [];
+  const valid = list.filter(isProductObject);
+  const corruptCount = list.length - valid.length;
+  const totalProducts = valid.length;
+  const activeProducts = valid.filter((p) => p.active !== false).length;
   const hasOrders = ordersDb && Array.isArray(orders);
   const days = hasOrders ? salesLastNDays(orders, 7) : [];
 
   const cards = [];
   if (ordersDb) {
     cards.push({
-      key: 'customers', icon: 'users', tone: 'violet', label: 'إجمالي العملاء',
+      key: 'customers', icon: 'users', tone: 'violet', label: 'العملاء (من آخر 100 طلب)',
       value: hasOrders ? uniqueCustomerKeys(orders).size : '...'
     });
     cards.push({
-      key: 'orders', icon: 'cart', tone: 'green', label: 'إجمالي الأوردرات',
+      key: 'orders', icon: 'cart', tone: 'green', label: 'الأوردرات (آخر 100 طلب)',
       value: hasOrders ? orders.length : '...',
-      spark: hasOrders ? <MiniBars days={days} field="count" /> : null
+      spark: hasOrders ? <MiniBars days={days} field="allCount" /> : null
     });
     cards.push({
-      key: 'sales', icon: 'money', tone: 'red', label: 'إجمالي المبيعات',
+      key: 'sales', icon: 'money', tone: 'red', label: 'المبيعات المستلمة (من آخر 100 طلب)',
       value: hasOrders ? fmtMoney(totalSales(orders)) + ' ج.م' : '...',
       spark: hasOrders ? <MiniBars days={days} field="total" /> : null
     });
   }
   cards.push({
     key: 'products', icon: 'box', tone: 'blue', label: 'إجمالي المنتجات',
-    value: totalProducts, sub: activeProducts + ' متاح للبيع'
+    value: totalProducts,
+    sub: activeProducts + ' متاح للبيع' + (corruptCount ? ' · ⚠ ' + corruptCount + ' منتج تالف' : '')
   });
 
   return (

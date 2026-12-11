@@ -53,11 +53,14 @@ const ORDERS = [
   }
 ];
 
-test('totals: sales, items qty, average order value', async () => {
+test('totals: sales, items qty, average order value (received only)', async () => {
   const s = await loadStats();
-  assert.equal(s.totalSales(ORDERS), 2950);
-  assert.equal(s.totalItemsQty(ORDERS), 7);
-  assert.equal(s.avgOrderValue(ORDERS), 983); // 2950/3 = 983.33 → 983
+  const received = ORDERS.map((o) => ({ ...o, status: 'received' }));
+  assert.equal(s.totalSales(received), 2950);
+  assert.equal(s.totalItemsQty(received), 7);
+  assert.equal(s.avgOrderValue(received), 983); // 2950/3 = 983.33 → 983
+  /* pending (الافتراضي للطلبات القديمة) مش مبيعات */
+  assert.equal(s.totalSales(ORDERS), 0);
   assert.equal(s.avgOrderValue([]), 0);
   assert.equal(s.totalSales(null), 0);
 });
@@ -80,7 +83,7 @@ test('cairoDayKey uses Africa/Cairo (UTC+2 in December)', async () => {
 test('salesLastNDays zero-fills and sums per Cairo day', async () => {
   const s = await loadStats();
   const now = new Date('2026-12-07T12:00:00.000Z'); // 14:00 Cairo, Dec 7
-  const days = s.salesLastNDays(ORDERS, 7, now);
+  const days = s.salesLastNDays(ORDERS.map((o) => ({ ...o, status: 'received' })), 7, now);
   assert.equal(days.length, 7);
   assert.equal(days[6].key, '2026-12-07');
   assert.equal(days[6].total, 0);
@@ -104,7 +107,7 @@ test('latestOrders sorts desc without mutating input', async () => {
 
 test('topProducts aggregates qty and line revenue by slug', async () => {
   const s = await loadStats();
-  const top = s.topProducts(ORDERS, 5);
+  const top = s.topProducts(ORDERS.map((o) => ({ ...o, status: 'received' })), 5);
   assert.equal(top.length, 2);
   // basic-tee: qty 1+3=4, revenue 300+800=1100 — cargo: qty 3, revenue 1850
   assert.equal(top[0].slug, 'basic-tee');
@@ -117,7 +120,7 @@ test('topProducts aggregates qty and line revenue by slug', async () => {
 
 test('topProducts falls back to item title when slug is missing', async () => {
   const s = await loadStats();
-  const top = s.topProducts([{ items: [{ title: 'منتج قديم', qty: 2, price: 100 }] }], 5);
+  const top = s.topProducts([{ status: 'received', items: [{ title: 'منتج قديم', qty: 2, price: 100 }] }], 5);
   assert.equal(top.length, 1);
   assert.equal(top[0].title, 'منتج قديم');
   assert.equal(top[0].qty, 2);
@@ -149,7 +152,7 @@ test('statusOf/statusCounts: the 3-status model — stored value, pending defaul
 
 test('deriveCustomers groups by phone with order history', async () => {
   const s = await loadStats();
-  const customers = s.deriveCustomers(ORDERS);
+  const customers = s.deriveCustomers(ORDERS.map((o) => ({ ...o, status: 'received' })));
   assert.equal(customers.length, 2);
   const ahmed = customers.find((c) => c.phone === '01001234567');
   assert.equal(ahmed.ordersCount, 2);

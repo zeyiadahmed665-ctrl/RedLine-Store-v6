@@ -48,20 +48,55 @@ export function sizeToken(value) {
   return null;
 }
 
-/* parseSizes: نفس منطق اللوحة القديمة — أرقام مفصولة بفواصل أو مدى زي 32-44،
-   وكمان مقاسات حرفية قياسية زي M,L,XL,2XL */
-export function parseSizes(v) {
+/* parseSizesDetailed: نفس منطق اللوحة القديمة — أرقام مفصولة
+   بفواصل أو مدى زي 32-44، وكمان مقاسات حرفية قياسية زي
+   M,L,XL,2XL — لكن التوكنات غير الصالحة بتتسمّى في invalid
+   بدل ما تسقط بصمت، عشان المحرر يرفض ويقول إيه الغلط.
+   المقاسات الصالحة بتتحسب بنفس الطريقة بالظبط زي قبل كده. */
+export function parseSizesDetailed(v) {
   const out = [];
+  const invalid = [];
   const norm = (s) => String(s).replace(/[\u0660-\u0669\u06F0-\u06F9]/g,
     (d) => String(d.charCodeAt(0) & 0xF));
-  String(v || '').split(/[,\u060C;\n\r|]+/).forEach((tok) => {
-    tok = norm(tok.trim());
+  String(v || '').split(/[,\u060C;\n\r|]+/).forEach((rawTok) => {
+    const original = rawTok.trim();
+    const tok = norm(original);
     if (!tok) return;
     const r = tok.match(/^(\d+)\s*(?:-|–|—|to|ل)\s*(\d+)$/i);
     if (r) {
       let a = +r[1];
       let b = +r[2];
       if (a > b) { const t = a; a = b; b = t; }
+      if (a < 1 || b > 999) { invalid.push(original); return; }
+      const st = (a % 2 === 0 && b % 2 === 0) ? 2 : 1;
+      for (let n = a; n <= b && out.length < 40; n += st) {
+        const t = sizeToken(n);
+        if (t !== null) out.push(t);
+      }
+      return;
+    }
+    const t = sizeToken(tok);
+    if (t !== null) out.push(t);
+    else invalid.push(original);
+  });
+  return { sizes: out.filter((t, i, a) => a.indexOf(t) === i), invalid };
+}
+
+/* نسخة مكتفية ذاتيًا بنفس قواعد parseSizesDetailed (من غير
+   قائمة invalid) — خليهما متطابقتين عند أي تعديل */
+export function parseSizes(v) {
+  const out = [];
+  const norm = (s) => String(s).replace(/[\u0660-\u0669\u06F0-\u06F9]/g,
+    (d) => String(d.charCodeAt(0) & 0xF));
+  String(v || '').split(/[,\u060C;\n\r|]+/).forEach((rawTok) => {
+    const tok = norm(rawTok.trim());
+    if (!tok) return;
+    const r = tok.match(/^(\d+)\s*(?:-|–|—|to|ل)\s*(\d+)$/i);
+    if (r) {
+      let a = +r[1];
+      let b = +r[2];
+      if (a > b) { const t = a; a = b; b = t; }
+      if (a < 1 || b > 999) return;
       const st = (a % 2 === 0 && b % 2 === 0) ? 2 : 1;
       for (let n = a; n <= b && out.length < 40; n += st) {
         const t = sizeToken(n);
@@ -73,6 +108,55 @@ export function parseSizes(v) {
     if (t !== null) out.push(t);
   });
   return out.filter((t, i, a) => a.indexOf(t) === i);
+}
+
+/* بناء عروض المحرر: سعر قطعة/قطعتين/3 قطع من حقول الإدخال،
+   مع الحفاظ على أي عرض موجود بكمية أكبر من 3 زي ما هو
+   بالظبط (المحرر ملوش حقل ليه، فحذفه بصمت فقدان بيانات).
+   حقل قطعتين/3 قطع الفاضي معناه إلغاء العرض قصدًا، لكن أي
+   قيمة مكتوبة غير صالحة (صفر/سالب/مش رقم) خطأ صريح بدل ما
+   العرض يسقط بصمت. بيرجع { offers } أو { error } بالعربي. */
+export function buildEditorOffers({ price, price2Raw, price3Raw, existingOffers }) {
+  const offers = [{ qty: 1, price }];
+  const fields = [
+    { qty: 2, raw: price2Raw, label: 'سعر قطعتين' },
+    { qty: 3, raw: price3Raw, label: 'سعر 3 قطع' }
+  ];
+  for (const f of fields) {
+    const raw = String(f.raw == null ? '' : f.raw).trim();
+    if (raw === '') continue;
+    const n = Number(raw);
+    if (!isFinite(n) || !(n > 0)) {
+      return { error: f.label + ' مش صالح («' + raw + '») — اكتب رقم أكبر من صفر أو سيب الحقل فاضي لإلغاء العرض' };
+    }
+    offers.push({ qty: f.qty, price: n });
+  }
+  (Array.isArray(existingOffers) ? existingOffers : []).forEach((o) => {
+    if (o && typeof o === 'object' && Number(o.qty) > 3) offers.push({ ...o });
+  });
+  return { offers };
+}
+
+/* مسار صورة نسبي (assets/...) بيتحل غلط تحت مسار الأدمن
+   (/rl-ops-7k2x9/react/assets/... = 404) — بنخليه من جذر
+   الموقع. أي مسار مطلق أو رابط كامل بيعدّي زي ما هو. */
+export function adminImageSrc(src) {
+  const s = String(src == null ? '' : src).trim();
+  if (/^\.?\/?assets\//i.test(s) && s.charAt(0) !== '/') return '/' + s.replace(/^\.\//, '');
+  return s;
+}
+
+/* منتج تالف في القائمة (null أو قيمة مش كائن): اللوحة تعرض
+   صف تحذير بدل ما تنهار على p.images */
+export function isProductObject(p) {
+  return !!p && typeof p === 'object' && !Array.isArray(p);
+}
+
+/* اختيار البانر: المنتج المتوقف ما يختارش جديد، لكن لو هو
+   مختار أصلًا لازم يقدر يتشال (إلغاء الاختيار دايمًا متاح) */
+export function heroToggleBlocked({ active, selected, selectedCount }) {
+  if (selected) return false;
+  return active === false || selectedCount >= 4;
 }
 
 /* ---------- متغيرات المنتج (لون × مقاس) ---------- */

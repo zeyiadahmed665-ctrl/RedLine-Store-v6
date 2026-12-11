@@ -131,6 +131,9 @@ button{font-family:inherit}
 .chip.ok{color:#12643a;background:#eefaf2;border-color:#c9ecd5}
 .vsummary{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:8px}
 .vwarn{font-size:12px;color:#b01218;font-weight:700;margin-top:8px;line-height:1.7}
+.btn,.hero-admin-item{min-height:40px}
+.btn-sm{min-height:40px;padding-top:8px;padding-bottom:8px}
+.hero-order{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;font-size:11px;font-weight:900;margin-inline-end:5px;vertical-align:middle}
 `;
 
 function shell({ title, body, extra }) {
@@ -186,7 +189,7 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     <span class="count" id="ordersCount"></span>
     <span class="sp"></span>
     <button class="btn btn-ghost" id="ordersReload" type="button">تحديث</button>
-    <a class="btn btn-primary" href="?action=orders.csv" download>تحميل Excel (CSV)</a>
+    <a class="btn btn-primary" href="?action=orders.csv" download>تحميل CSV من الخادم (آخر 1000 طلب)</a>
   </div>
   <div id="ordersWrap"><div class="banner" style="background:#fff">بيحمل...</div></div>`
     : `<div class="toolbar" style="margin-top:30px"><h1>الطلبات</h1></div>
@@ -197,7 +200,7 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
   <span class="tag">لوحة التحكم</span>
   <span class="sp"></span>
   <a class="btn btn-ghost btn-sm" href="/" target="_blank" rel="noopener">افتح الموقع ↗</a>
-  <form method="post" action="?action=logout" style="margin:0"><button class="btn btn-ghost btn-sm" type="submit">خروج</button></form>
+  <form method="post" action="?action=logout" id="logoutForm" style="margin:0"><button class="btn btn-ghost btn-sm" type="submit">خروج</button></form>
 </div>
 <div class="wrap">
   ${banner}
@@ -245,7 +248,7 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
 (function(){
   var PRODUCTS = ${data};
   var HERO_SLUGS = ${heroData};
-  var state = { products: PRODUCTS.slice(), heroProductSlugs: HERO_SLUGS.slice(), catalogVersion: ${catalogVersionData}, settingsVersion: ${settingsVersionData}, dirty: false, idx: -1, work: null };
+  var state = { products: PRODUCTS.slice(), heroProductSlugs: HERO_SLUGS.slice(), catalogVersion: ${catalogVersionData}, settingsVersion: ${settingsVersionData}, dirty: false, idx: -1, work: null, editorDirty: false };
 
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -265,20 +268,48 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     var out=''; for (var i=0;i<s.length;i++){ var ch=s[i]; out += (map[ch]!==undefined?map[ch]:ch); }
     return out.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
   }
+  function parseSizesDetailed(v){
+    var LETTER = ['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'];
+    var out=[]; var invalid=[];
+    function norm(s){ return String(s).replace(/[\\u0660-\\u0669\\u06F0-\\u06F9]/g, function(d){ return String(d.charCodeAt(0) & 15); }); }
+    String(v||'').split(/[,\\u060C;\\n\\r|]+/).forEach(function(rawTok){
+      var original = rawTok.trim();
+      var tok = norm(original); if(!tok) return;
+      var r = tok.match(/^(\\d+)\\s*(?:-|–|—|to|ل)\\s*(\\d+)$/i);
+      if (r){ var a=+r[1], b=+r[2]; if(a>b){var t=a;a=b;b=t;}
+        if(a<1||b>999){ invalid.push(original); return; }
+        var st=(a%2===0&&b%2===0)?2:1;
+        for(var n=a;n<=b&&out.length<40;n+=st){ out.push(n); } return; }
+      var u = tok.toUpperCase();
+      if (LETTER.indexOf(u) !== -1){ out.push(u); return; }
+      if (/^\\d+$/.test(tok)){ var n2=+tok; if(n2>=1&&n2<=999){ out.push(n2); return; } }
+      invalid.push(original);
+    });
+    return { sizes: out.filter(function(t,i,a){ return a.indexOf(t)===i; }), invalid: invalid };
+  }
+  /* نسخة مكتفية ذاتيًا بنفس قواعد parseSizesDetailed */
   function parseSizes(v){
     var LETTER = ['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'];
     var out=[];
     function norm(s){ return String(s).replace(/[\\u0660-\\u0669\\u06F0-\\u06F9]/g, function(d){ return String(d.charCodeAt(0) & 15); }); }
-    String(v||'').split(/[,\\u060C;\\n\\r|]+/).forEach(function(tok){
-      tok = norm(tok.trim()); if(!tok) return;
+    String(v||'').split(/[,\\u060C;\\n\\r|]+/).forEach(function(rawTok){
+      var tok = norm(rawTok.trim()); if(!tok) return;
       var r = tok.match(/^(\\d+)\\s*(?:-|–|—|to|ل)\\s*(\\d+)$/i);
-      if (r){ var a=+r[1], b=+r[2]; if(a>b){var t=a;a=b;b=t;} var st=(a%2===0&&b%2===0)?2:1;
-        for(var n=a;n<=b&&out.length<40;n+=st){ if(n>=1&&n<=999) out.push(n); } return; }
+      if (r){ var a=+r[1], b=+r[2]; if(a>b){var t=a;a=b;b=t;}
+        if(a<1||b>999) return;
+        var st=(a%2===0&&b%2===0)?2:1;
+        for(var n=a;n<=b&&out.length<40;n+=st){ out.push(n); } return; }
       var u = tok.toUpperCase();
       if (LETTER.indexOf(u) !== -1){ out.push(u); return; }
       if (/^\\d+$/.test(tok)){ var n2=+tok; if(n2>=1&&n2<=999) out.push(n2); }
     });
     return out.filter(function(t,i,a){ return a.indexOf(t)===i; });
+  }
+  /* مسار صورة نسبي assets/... بيتحل غلط تحت مسار الأدمن (404) */
+  function imgSrc(src){
+    var v = String(src == null ? '' : src).trim();
+    if (/^\\.?\\/?assets\\//i.test(v) && v.charAt(0) !== '/') return '/' + v.replace(/^\\.\\//, '');
+    return v;
   }
   /* ---------- product variants (color x size) ---------- */
   function variantKey(colorId, size){
@@ -422,15 +453,18 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     }
 
     wrap.innerHTML = choices.map(function(p){
-      var isSelected = selected.indexOf(p.slug) !== -1;
+      var selIdx = selected.indexOf(p.slug);
+      var isSelected = selIdx !== -1;
       var disabled = p.active === false;
+      /* المتوقف المختار يقدر يتشال دايمًا؛ المنع للاختيار الجديد بس */
+      var blocked = !isSelected && (disabled || selected.length >= 4);
       return '<label class="hero-admin-item ' + (isSelected ? 'selected ' : '') + (disabled ? 'disabled' : '') + '">' +
         '<input type="checkbox" data-hero="' + esc(p.slug) + '" ' +
-          (isSelected ? 'checked ' : '') + (disabled ? 'disabled ' : '') +
-          (!isSelected && selected.length >= 4 ? 'disabled ' : '') + '>' +
-        '<img src="' + esc(p.images[0]) + '" alt="" onerror="this.style.visibility=\\'hidden\\'">' +
-        '<span class="name">' + esc(p.title || 'منتج بدون اسم') +
-          (disabled ? '<br><small>متوقف</small>' : '') + '</span>' +
+          (isSelected ? 'checked ' : '') + (blocked ? 'disabled ' : '') + '>' +
+        '<img src="' + esc(imgSrc(p.images[0])) + '" alt="" onerror="this.style.visibility=\\'hidden\\'">' +
+        '<span class="name">' + (isSelected ? '<span class="hero-order">' + (selIdx + 1) + '</span>' : '') +
+          esc(p.title || 'منتج بدون اسم') +
+          (disabled ? '<br><small>' + (isSelected ? 'متوقف — شيل علامة الاختيار لإزالته من البانر' : 'متوقف') + '</small>' : '') + '</span>' +
       '</label>';
     }).join('');
   }
@@ -444,8 +478,13 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
       return;
     }
     list.innerHTML = state.products.map(function(p, i){
-      if (!p || typeof p !== 'object') return '';
-      var img = (p.images && p.images[0]) ? p.images[0] : '/assets/img/placeholder.svg';
+      if (!p || typeof p !== 'object') {
+        return '<div class="card pcard"><div class="info">' +
+          '<div class="nm">⚠ منتج تالف في البيانات (موضع ' + (i + 1) + ')</div>' +
+          '<div class="meta">قيمة مخزّنة مش صالحة — مش هتتعدّل ولا هتتحذف لوحدها، والحفظ هيترفض لحد ما تتصلّح البيانات.</div>' +
+        '</div></div>';
+      }
+      var img = (p.images && p.images[0]) ? imgSrc(p.images[0]) : '/assets/img/placeholder.svg';
       return '<div class="card pcard">' +
         '<img src="' + esc(img) + '" alt="" onerror="this.onerror=null;this.src=\\'/assets/img/placeholder.svg\\'">' +
         '<div class="info">' +
@@ -475,15 +514,19 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     $('dlgBody').innerHTML = editorHtml(state.work);
     $('ov').classList.add('on');
     bindEditor();
+    state.editorDirty = false;
   }
-  function closeEditor(){ $('ov').classList.remove('on'); state.idx = -1; state.work = null; }
+  function closeEditor(force){
+    if (!force && state.editorDirty && !confirm('في تعديلات في المحرر مش مطبقة — تقفل وتضيّعها؟')) return;
+    $('ov').classList.remove('on'); state.idx = -1; state.work = null; state.editorDirty = false;
+  }
 
   function editorHtml(p){
     var price2 = '', price3 = '';
     (p.offers||[]).forEach(function(o){ if (!o || typeof o !== 'object') return; if (+o.qty === 2) price2 = o.price; if (+o.qty === 3) price3 = o.price; });
     var thumbs = (p.images||[]).map(function(src, k){
       return '<div class="thumb">' +
-        '<img src="' + esc(src) + '" alt="">' +
+        '<img src="' + esc(imgSrc(src)) + '" alt="">' +
         (k === 0 ? '<span class="main">الرئيسية</span>' : '') +
         '<button class="x" type="button" data-rm="' + k + '" title="حذف">✕</button>' +
         '<span class="mv">' +
@@ -559,10 +602,10 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
       '<div class="f"><label>الوصف بالإنجليزي (اختياري)</label><textarea id="fDescEn">' + esc(p.descriptionEn) + '</textarea></div>' +
       '<div class="row2">' +
         '<div class="f"><label>سعر القطعة الواحدة</label><input type="number" id="fPrice" min="1" step="1" value="' + esc(p.price) + '"></div>' +
-        '<div class="f"><label>سعر قطعتين</label><input type="number" id="fPrice2" min="0" step="1" value="' + esc(price2) + '"></div>' +
+        '<div class="f"><label>سعر قطعتين</label><input type="text" inputmode="numeric" id="fPrice2" value="' + esc(price2) + '"></div>' +
       '</div>' +
       '<div class="row2">' +
-        '<div class="f"><label>سعر 3 قطع</label><input type="number" id="fPrice3" min="0" step="1" value="' + esc(price3) + '"></div>' +
+        '<div class="f"><label>سعر 3 قطع</label><input type="text" inputmode="numeric" id="fPrice3" value="' + esc(price3) + '"></div>' +
         '<div class="f"><label>المقاسات</label><input type="text" id="fSizes" value="' + esc((p.sizes||[]).join(',')) + '"><div class="hint">اكتب 32,34,36 أو مدى زي 32-44 أو مقاسات حرفية زي M,L,XL,2XL</div></div>' +
       '</div>' +
       '<div class="f"><label>الألوان</label><div class="colors" id="colors">' + (colors || '<span style="font-size:12px;color:#71717a">مفيش ألوان</span>') + '</div>' +
@@ -572,6 +615,7 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
   }
 
   function collect(){
+    state.editorDirty = true;
     var p = state.work;
     p.title = $('fTitle').value.trim();
     p.titleEn = $('fTitleEn').value.trim();
@@ -580,11 +624,18 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     p.description = $('fDesc').value.trim();
     p.descriptionEn = $('fDescEn').value.trim();
     p.price = Number($('fPrice').value) || 0;
-    var p2 = Number($('fPrice2').value) || 0;
-    var p3 = Number($('fPrice3').value) || 0;
+    /* عروض qty>3 بتتحفظ زي ما هي (المحرر ملوش حقل ليها)؛ وقيمة
+       قطعتين/3 قطع غير الصالحة بتفضل مكتوبة زي ما هي عشان
+       التحقق عند التطبيق يرفضها صراحة بدل ما تسقط بصمت */
+    var keptOffers = (p.offers || []).filter(function(o){ return o && typeof o === 'object' && Number(o.qty) > 3; });
     p.offers = [{qty:1, price:p.price}];
-    if (p2 > 0) p.offers.push({qty:2, price:p2});
-    if (p3 > 0) p.offers.push({qty:3, price:p3});
+    [['fPrice2', 2], ['fPrice3', 3]].forEach(function(pair){
+      var raw = String($(pair[0]).value == null ? '' : $(pair[0]).value).trim();
+      if (raw === '') return;
+      var n = Number(raw);
+      p.offers.push({ qty: pair[1], price: (isFinite(n) && n > 0) ? n : raw });
+    });
+    p.offers = p.offers.concat(keptOffers);
     p.sizes = parseSizes($('fSizes').value);
     p.active = $('fActive').checked;
     var cs = [];
@@ -640,6 +691,10 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
   }
 
   function bindEditor(){
+    document.querySelectorAll('#dlgBody input, #dlgBody textarea, #dlgBody select').forEach(function(el){
+      el.addEventListener('input', function(){ state.editorDirty = true; });
+      el.addEventListener('change', function(){ state.editorDirty = true; });
+    });
     $('fileInput').addEventListener('change', function(){
       var files = Array.prototype.slice.call(this.files || []);
       this.value = '';
@@ -728,6 +783,21 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
   $('ov').addEventListener('click', function(e){ if (e.target === this) closeEditor(); });
 
   $('dlgSave').addEventListener('click', function(){
+    var offerFields = [['fPrice2', 'سعر قطعتين'], ['fPrice3', 'سعر 3 قطع']];
+    for (var oi = 0; oi < offerFields.length; oi++) {
+      var rawOffer = String($(offerFields[oi][0]).value == null ? '' : $(offerFields[oi][0]).value).trim();
+      if (rawOffer !== '' && !(Number(rawOffer) > 0)) {
+        toast(offerFields[oi][1] + ' مش صالح («' + rawOffer + '») — اكتب رقم أكبر من صفر أو سيب الحقل فاضي لإلغاء العرض');
+        return;
+      }
+    }
+    var parsedSizes = parseSizesDetailed($('fSizes').value);
+    if (parsedSizes.invalid.length) {
+      toast('مقاسات مش صالحة: ' + parsedSizes.invalid.join('، ') + ' — اكتب أرقام أو S/M/L/XL');
+      return;
+    }
+    if (!parsedSizes.sizes.length) { toast('اكتب مقاسات صحيحة (أرقام أو S/M/L/XL)'); return; }
+    var wasEdit = state.idx >= 0;
     var p = collect();
     if (!p.title) { toast('اكتب اسم المنتج'); return; }
     if (!(p.price > 0)) { toast('اكتب سعر صح'); return; }
@@ -737,8 +807,8 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     else state.products.push(p);
     markDirty(true);
     render();
-    closeEditor();
-    toast('اتضاف — متنساش تضغط حفظ');
+    closeEditor(true);
+    toast((wasEdit ? 'اتعدل' : 'اتضاف') + ' — متنساش تضغط حفظ');
   });
 
   document.addEventListener('change', function(e){
@@ -804,6 +874,16 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
             ce.style.display = 'block';
             ce.scrollIntoView({ block: 'center' });
             toast('حصل تعارض — أعد التحميل الأول');
+          } else if (res.error === 'empty') {
+            var ee = $('saveError');
+            ee.textContent = 'الكتالوج فاضي — لازم منتج واحد على الأقل عشان الحفظ يتم. مفيش حاجة اتحفظت.';
+            ee.style.display = 'block';
+            toast('الكتالوج فاضي — مفيش حاجة اتحفظت');
+          } else if (res.error === 'too-many-products') {
+            var te = $('saveError');
+            te.textContent = 'عدد المنتجات أكبر من الحد المسموح (60 منتج) — مفيش حاجة اتحفظت ولا اتقصّت. قلّل العدد واحفظ تاني.';
+            te.style.display = 'block';
+            toast('المنتجات أكتر من 60 — مفيش حاجة اتحفظت');
           } else {
             toast(res.error === 'storage' ? 'التخزين مش متظبط' : 'مش اتحفظ، جرب تاني');
           }
@@ -818,6 +898,11 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
         toast('تم الحفظ — التغييرات ظاهرة على الموقع');
       })
       .catch(function(){ btn.textContent = 'حفظ التغييرات'; btn.disabled = false; toast('مش اتحفظ، جرب تاني'); });
+  });
+
+  var logoutForm = $('logoutForm');
+  if (logoutForm) logoutForm.addEventListener('submit', function(e){
+    if (state.dirty && !confirm('في تعديلات مش محفوظة — تسجل خروج وتضيّعها؟')) e.preventDefault();
   });
 
   $('reloadBtn').addEventListener('click', function(){
@@ -835,7 +920,7 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     fetch('?action=orders').then(function(r){ return r.json(); }).then(function(d){
       if (!d.ok) { wrap.innerHTML = '<div class="banner">معرفناش نجيب الطلبات — جرب تحديث.</div>'; return; }
       var list = d.orders || [];
-      $('ordersCount').textContent = list.length ? list.length + ' طلب' : 'مفيش طلبات';
+      $('ordersCount').textContent = list.length ? list.length + ' طلب (آخر 100 طلب)' : 'مفيش طلبات';
       if (!list.length) { wrap.innerHTML = '<div class="banner" style="background:#fff">مفيش طلبات لسه. أول ما حد يطلب من الموقع هيظهر هنا.</div>'; return; }
       var rows = list.map(function(o){
         var items = (o.items || []).map(function(i){ return esc(i.title) + ' × ' + i.qty + ' (مقاس ' + esc(i.size) + (i.color ? ' - ' + esc(i.color) : '') + ')'; }).join('<br>');

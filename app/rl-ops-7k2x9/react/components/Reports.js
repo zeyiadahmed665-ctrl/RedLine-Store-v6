@@ -51,7 +51,6 @@ export default function Reports({ ordersDb, orders }) {
   if (!ordersDb) {
     return (
       <>
-        <div className="toolbar"><h1>التقارير</h1></div>
         <div className="banner" style={{ background: '#fff' }}>
           التقارير بتتحسب من الطلبات المسجلة، وتسجيل الطلبات في قاعدة البيانات مش متظبط لسه (MongoDB).
         </div>
@@ -61,7 +60,6 @@ export default function Reports({ ordersDb, orders }) {
   if (!Array.isArray(orders)) {
     return (
       <>
-        <div className="toolbar"><h1>التقارير</h1></div>
         <div className="banner" style={{ background: '#fff' }}>بيحمل...</div>
       </>
     );
@@ -69,25 +67,24 @@ export default function Reports({ ordersDb, orders }) {
 
   const maxDay = Math.max.apply(null, days.map((d) => d.total).concat([0]));
   const summary = [
-    { label: 'طلبات الفترة', value: periodOrders.length },
-    { label: 'مبيعات الفترة (ج.م)', value: fmtMoney(totalSales(periodOrders)) },
-    { label: 'متوسط قيمة الطلب (ج.م)', value: fmtMoney(avgOrderValue(periodOrders)) },
-    { label: 'عملاء الفترة', value: uniqueCustomerKeys(periodOrders).size },
-    { label: 'قطع مباعة في الفترة', value: totalItemsQty(periodOrders) },
-    { label: 'كل الطلبات المسجلة', value: orders.length },
-    { label: 'إجمالي مبيعات الكل (ج.م)', value: fmtMoney(totalSales(orders)) }
+    { label: 'طلبات الفترة (كل الحالات)', value: periodOrders.length },
+    { label: 'مبيعات الفترة المستلمة (ج.م)', value: fmtMoney(totalSales(periodOrders)) },
+    { label: 'متوسط قيمة الطلب المستلم (ج.م)', value: fmtMoney(avgOrderValue(periodOrders)) },
+    { label: 'عملاء الفترة (كل الحالات)', value: uniqueCustomerKeys(periodOrders).size },
+    { label: 'قطع مباعة مستلمة في الفترة', value: totalItemsQty(periodOrders) },
+    { label: 'الطلبات المحمّلة (آخر 100 كحد أقصى)', value: orders.length },
+    { label: 'مبيعات المحمّلة المستلمة (ج.م)', value: fmtMoney(totalSales(orders)) }
   ];
 
   return (
     <>
       <div className="toolbar">
-        <h1>التقارير</h1>
-        <span className="count">من الطلبات المسجلة فعليًا</span>
+        <span className="count">من آخر 100 طلب محمّل — المبيعات للمستلم فقط</span>
         <span className="sp" />
         <button className="btn btn-ghost" type="button" onClick={downloadClientCsv} disabled={!orders.length}>
-          تصدير CSV (من البيانات المعروضة)
+          تصدير CSV للطلبات المعروضة (آخر 100)
         </button>
-        <a className="btn btn-primary" href={ordersCsvUrl()} download>تحميل Excel (CSV) من السيرفر</a>
+        <a className="btn btn-primary" href={ordersCsvUrl()} download>تحميل CSV من الخادم (آخر 1000 طلب)</a>
       </div>
 
       <div className="schips" role="group" aria-label="فترة التقرير">
@@ -118,12 +115,12 @@ export default function Reports({ ordersDb, orders }) {
 
           <div className="card panel">
             <div className="panel-head">
-              <h2>المبيعات اليومية — آخر {period} يوم</h2>
+              <h2>المبيعات اليومية المستلمة — آخر {period} يوم (من آخر 100 طلب)</h2>
             </div>
             <div className="oscroll">
               <table className="otable plain">
                 <thead>
-                  <tr><th>اليوم</th><th>التاريخ</th><th>طلبات</th><th>المبيعات ج.م</th><th></th></tr>
+                  <tr><th>اليوم</th><th>التاريخ</th><th>طلبات مستلمة</th><th>المبيعات المستلمة ج.م</th><th></th></tr>
                 </thead>
                 <tbody>
                   {days.slice().reverse().map((d) => (

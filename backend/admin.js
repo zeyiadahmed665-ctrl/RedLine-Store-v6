@@ -117,7 +117,17 @@ function normalizeList(list) {
   const used = new Set();
   const out = [];
   const errors = [];
-  for (const raw of (Array.isArray(list) ? list.slice(0, MAX_PRODUCTS) : [])) {
+  /* أكتر من الحد = خطأ صريح ورفض للحفظ كله — ممنوع نقصّ
+     القائمة بصمت ونرمي منتجات من آخرها */
+  if (Array.isArray(list) && list.length > MAX_PRODUCTS) {
+    return {
+      list: [],
+      code: 'too-many-products',
+      errors: ['Catalog has ' + list.length + ' products; the maximum is ' + MAX_PRODUCTS +
+        '. Nothing was saved and nothing was truncated. Remove products, then save again.']
+    };
+  }
+  for (const raw of (Array.isArray(list) ? list : [])) {
     if (!raw || typeof raw !== 'object') continue;
     const title = str(raw.title, 120);
     // ممنوع نرمي منتج عنده عروض سليمة حتى لو الـ price ناقص — ناخده من أول عرض
@@ -582,7 +592,7 @@ module.exports = async function handler(req, res) {
     if (normalized.errors.length) {
       return sendJson(res, 400, {
         ok: false,
-        error: 'variants',
+        error: normalized.code || 'variants',
         message: 'Validation failed — nothing was saved. Each line below names the product and the exact variant to fix: ' +
           'open that product in the editor, fix the value or delete that variant, then save again. ' +
           normalized.errors.join(' '),
@@ -590,7 +600,12 @@ module.exports = async function handler(req, res) {
       });
     }
     const list = normalized.list;
-    if (!list.length) return sendJson(res, 400, { ok: false, error: 'empty' });
+    if (!list.length) {
+      return sendJson(res, 400, {
+        ok: false, error: 'empty',
+        message: 'The catalog is empty; at least one product is required. Nothing was saved.'
+      });
+    }
 
     /* حماية التزامن التفاؤلي (وضع قاعدة البيانات بس): الحفظ
        لازم يحمل إصدار الكتالوج اللي اللوحة اتحمّلت بيه، وإصدار

@@ -58,19 +58,29 @@ export function statusCounts(orders) {
   return counts;
 }
 
+/* الدلالة الرسمية للمبيعات (نفس تقارير الخادم في
+   backend/data/domain.js): المبيعات والقطع المباعة وأكثر
+   المنتجات وإجمالي مشتريات العميل بتتحسب من الطلبات
+   المستلمة (received) بس — pending لسه ما اتباعش فعليًا
+   وreturned مرتجع، فدخولهم في المبيعات بيضخّم الرقم. */
+export function receivedOrders(orders) {
+  return (orders || []).filter((o) => statusOf(o) === 'received');
+}
+
 export function totalSales(orders) {
-  return (orders || []).reduce((sum, o) => sum + num(o && o.total), 0);
+  return receivedOrders(orders).reduce((sum, o) => sum + num(o && o.total), 0);
 }
 
 export function totalItemsQty(orders) {
-  return (orders || []).reduce(
+  return receivedOrders(orders).reduce(
     (sum, o) => sum + (Array.isArray(o && o.items) ? o.items : []).reduce((a, it) => a + num(it && it.qty), 0),
     0
   );
 }
 
+/* متوسط قيمة الطلب المستلم: المقام عدد المستلم بس */
 export function avgOrderValue(orders) {
-  const list = orders || [];
+  const list = receivedOrders(orders);
   if (!list.length) return 0;
   return Math.round(totalSales(list) / list.length);
 }
@@ -113,7 +123,11 @@ export function salesLastNDays(orders, n, now) {
   const byKey = new Map(days.map((d) => [d.key, d]));
   (orders || []).forEach((o) => {
     const entry = byKey.get(cairoDayKey(o && o.at));
-    if (entry) {
+    if (!entry) return;
+    /* allCount = كل الطلبات في اليوم (لشريط كارت الأوردرات)،
+       وtotal/count = المستلم بس (المبيعات الفعلية) */
+    entry.allCount = (entry.allCount || 0) + 1;
+    if (statusOf(o) === 'received') {
       entry.total += num(o.total);
       entry.count += 1;
     }
@@ -137,7 +151,7 @@ export function latestOrders(orders, n) {
 export function topProducts(orders, limit) {
   const max = Math.max(0, Math.round(num(limit)) || 0);
   const map = new Map();
-  (orders || []).forEach((o) => {
+  receivedOrders(orders).forEach((o) => {
     (Array.isArray(o && o.items) ? o.items : []).forEach((it) => {
       if (!it) return;
       const key = String(it.slug || it.title || '').trim();
@@ -171,12 +185,15 @@ export function deriveCustomers(orders) {
       byKey.set(key, c);
     }
     if (o.name) c.name = o.name;
-    c.total += num(o.total);
+    /* إجمالي المشتريات = المستلم بس؛ عدد الطلبات والسجل تحت
+       بيضمّوا كل الحالات عشان الصورة الكاملة تفضل باينة */
+    if (statusOf(o) === 'received') c.total += num(o.total);
     const at = o.at ? new Date(o.at).getTime() : NaN;
     if (isFinite(at) && (c.lastAt === null || at > c.lastAt)) c.lastAt = at;
     c.history.push({
       orderId: o.orderId || '',
       at: o.at || null,
+      status: statusOf(o),
       total: num(o.total),
       itemsCount: (Array.isArray(o.items) ? o.items : []).reduce((a, it) => a + num(it && it.qty), 0)
     });

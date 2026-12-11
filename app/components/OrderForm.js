@@ -111,10 +111,18 @@ export default function OrderForm({ govs }) {
     color: colorLabel(c) || c.colorName || c.color || '-',
     size: c.size, reason: reasonText(c.reason)
   }));
+  /* سطور غير مسعّرة (سلة قديمة): لا سعر صفر في الملخص،
+     والإجمالي موسوم غير مكتمل، والإرسال ممنوع قبل أي fetch
+     حتى يصلّح العميل الكمية أو يحذف السطر بنفسه */
+  const unpricedLines = lines.filter((l) => !(s.isPricedLine && s.isPricedLine(l)));
   const summary = lines.length
     ? lines.map((l) => T('summary.line', {
-      title: lineTitle(l), color: colorLabel(l), size: l.size, qty: l.qty, price: money(priceFor(l.slug, l.qty))
-    })).join('\n') + '\n' + T('summary.total', { total: money(lines.reduce((a, l) => a + priceFor(l.slug, l.qty), 0)) })
+      title: lineTitle(l), color: colorLabel(l), size: l.size, qty: l.qty,
+      price: s.isPricedLine && s.isPricedLine(l)
+        ? money(priceFor(l.slug, l.qty))
+        : T('cart.unpricedLine', { qty: l.qty })
+    })).join('\n') + '\n' + T('summary.total', { total: money(lines.reduce((a, l) => a + priceFor(l.slug, l.qty), 0)) }) +
+      (unpricedLines.length ? ' — ' + T('cart.totalIncomplete') : '')
     : '';
 
   const submit = (e) => {
@@ -157,6 +165,22 @@ export default function OrderForm({ govs }) {
       problems.push(pageType === 'product' ? T('valid.pickProduct') : T('valid.emptyCart'));
     }
     if (problems.length) { fail(problems.join(' · ')); return; }
+
+    /* منع إرسال قبل أي fetch: سطر غير مسعّر يسمي اللون
+       والمقاس والكمية، والسلة والمعلقة لا تُمسّان. رفض
+       الخادم يفضل الحماية النهائية لو وصل طلب بأي طريق. */
+    const curUnpriced = cur.filter((l) => !(s.isPricedLine && s.isPricedLine(l)));
+    if (curUnpriced.length) {
+      const l = curUnpriced[0];
+      if (s.setFailedCombo) {
+        s.setFailedCombo({ slug: l.slug, colorId: l.color, size: l.size, reason: 'unpriced-quantity' });
+      }
+      fail(T('order.errUnpricedCartLine', {
+        color: colorLabel(l) || l.colorName || l.color || '-',
+        size: l.size, qty: l.qty
+      }));
+      return;
+    }
 
     if (!ordersUrl) { fail(T('order.notConfigured'), true); return; }
 

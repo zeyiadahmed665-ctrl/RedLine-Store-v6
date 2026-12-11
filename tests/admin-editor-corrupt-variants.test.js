@@ -64,7 +64,7 @@ function extractFunction(src, name) {
 }
 
 const FACTORY_SRC = [
-  '$', 'esc', 'money', 'parseSizes', 'variantKey', 'serverSlugify',
+  '$', 'esc', 'money', 'parseSizes', 'imgSrc', 'variantKey', 'serverSlugify',
   'resolveColorIds', 'colorMapById', 'rawCountValue', 'applyStockEdit',
   'isVariantObject', 'generateMissingVariants', 'offersText',
   'renderHeroSelector', 'render', 'editorHtml', 'openEditor', 'collect'

@@ -15,7 +15,7 @@
   --radius:16px;
   --wrap:520px;
   --shadow:0 6px 24px rgba(17,17,17,.08);
-  --font:"Tajawal","Segoe UI",Tahoma,Arial,sans-serif;
+  --font:"Readex Pro","Segoe UI",Tahoma,Arial,sans-serif;
 }
 
 *{box-sizing:border-box}
@@ -488,6 +488,8 @@ html[dir="rtl"] .drawer{transform:translateX(102%)}
 .cart-line-title{font-size:13px;font-weight:700}
 .cart-line-meta{font-size:11.5px;color:var(--muted);margin-top:2px}
 .cart-line-price{font-size:12.5px;font-weight:800;margin-top:4px}
+.cart-line.is-unpriced{border-inline-start:3px solid var(--red);padding-inline-start:8px}
+.cart-line-warning{font-size:12px;font-weight:700;color:var(--red);margin-top:4px;line-height:1.5}
 .qty{display:flex;align-items:center;gap:8px;margin-top:6px}
 .qty button{
   width:26px;height:26px;border-radius:8px;
@@ -1239,7 +1241,7 @@ html[dir="rtl"] .sp-offer{box-shadow:inset -3px 0 0 var(--red)}
    طبقة تحسين بصري فقط: لا تغيّر أي وظيفة أو هيكل بيانات
    ===================================================== */
 :root{
-  --display:"Barlow Condensed","Tajawal","Segoe UI",Tahoma,Arial,sans-serif;
+  --display:"Barlow Condensed","Readex Pro","Segoe UI",Tahoma,Arial,sans-serif;
   --shadow:0 10px 30px rgba(17,17,17,.10);
 }
 ::selection{background:var(--red);color:#fff}

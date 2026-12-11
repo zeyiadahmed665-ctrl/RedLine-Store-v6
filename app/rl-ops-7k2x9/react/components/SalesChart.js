@@ -22,11 +22,11 @@ export default function SalesChart({ orders }) {
   return (
     <div className="card panel">
       <div className="panel-head">
-        <h2>المبيعات خلال آخر 7 أيام</h2>
-        <span className="count">الإجمالي: {fmtMoney(weekTotal)} ج.م</span>
+        <h2>المبيعات المستلمة — آخر 7 أيام</h2>
+        <span className="count">الإجمالي: {fmtMoney(weekTotal)} ج.م · من آخر 100 طلب</span>
       </div>
       {weekTotal === 0 ? (
-        <div className="empty">مفيش مبيعات مسجلة في آخر 7 أيام.</div>
+        <div className="empty">مفيش مبيعات مستلمة في آخر 7 أيام (من آخر 100 طلب).</div>
       ) : (
         <div className="bars" role="img" aria-label="رسم بياني لمبيعات آخر 7 أيام">
           {days.map((d) => (

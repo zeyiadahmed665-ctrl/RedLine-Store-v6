@@ -37,10 +37,10 @@ function extractFunction(src, name) {
 }
 const vuSrc = fs.readFileSync(path.join(ROOT, 'app/rl-ops-7k2x9/react/lib/variantUtils.js'), 'utf8')
   .replace(/^export function /gm, 'function ').replace(/^export const /gm, 'const ');
-const vu = new Function(vuSrc + '\nreturn { parseSizes, variantKey, isVariantObject, rawCountValue, applyStockEdit, slugOf };')();
+const vu = new Function(vuSrc + '\nreturn { parseSizes, parseSizesDetailed, buildEditorOffers, variantKey, isVariantObject, rawCountValue, applyStockEdit, slugOf };')();
 const editorSrc = fs.readFileSync(path.join(ROOT, 'app/rl-ops-7k2x9/react/components/ProductEditor.js'), 'utf8');
 const runEditor = new Function(
-  'parseSizes', 'isVariantObject', 'rawCountValue', 'applyStockEdit',
+  'parseSizes', 'parseSizesDetailed', 'buildEditorOffers', 'isVariantObject', 'rawCountValue', 'applyStockEdit',
   extractFunction(editorSrc, 'makeWork') + '\n' +
   extractFunction(editorSrc, 'offerPrice') + '\n' +
   extractFunction(editorSrc, 'collectVariant') + '\n' +
@@ -53,7 +53,7 @@ const runEditor = new Function(
   '  var price3 = offerPrice(makeWork(product), 3);\n' +
   '  var toast = hooks.toast, onApply = hooks.onApply;\n' +
   extractFunction(editorSrc, 'apply') + '\n  apply();\n}'
-)(vu.parseSizes, vu.isVariantObject, vu.rawCountValue, vu.applyStockEdit);
+)(vu.parseSizes, vu.parseSizesDetailed, vu.buildEditorOffers, vu.isVariantObject, vu.rawCountValue, vu.applyStockEdit);
 function buildApplied(product) {
   let applied = null;
   const toasts = [];

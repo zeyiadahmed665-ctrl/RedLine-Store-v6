@@ -264,3 +264,10 @@ body:has(.rl-admin) { padding-bottom: 0; background: #f1f1f3; }
 /* أشرطة التقارير */
 .rl-admin .rbar { height: 10px; background: var(--soft); border-radius: 999px; overflow: hidden; }
 .rl-admin .rbar span { display: block; height: 100%; background: linear-gradient(90deg, #f0444c, var(--red)); border-radius: 999px; }
+
+/* أهداف لمس آمنة + رقم ترتيب اختيار البانر */
+.rl-admin .btn, .rl-admin .schip, .rl-admin .side-item, .rl-admin .side-link,
+.rl-admin .ostat-sel, .rl-admin .ofilters select, .rl-admin .ofilters input,
+.rl-admin .hero-admin-item { min-height: 40px; }
+.rl-admin .btn-sm { min-height: 40px; padding-top: 8px; padding-bottom: 8px; }
+.rl-admin .hero-order { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--red); color: #fff; font-size: 11px; font-weight: 900; margin-inline-end: 5px; vertical-align: middle; }

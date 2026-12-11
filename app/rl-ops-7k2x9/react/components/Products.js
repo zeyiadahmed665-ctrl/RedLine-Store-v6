@@ -2,7 +2,7 @@
 /* =========================================================
    Products — قائمة المنتجات + العدّاد + أزرار تعديل/حذف
    ========================================================= */
-import { money, offersText } from '../lib/variantUtils';
+import { money, offersText, adminImageSrc, isProductObject } from '../lib/variantUtils';
 
 const PLACEHOLDER = '/assets/img/placeholder.svg';
 
@@ -10,7 +10,6 @@ export default function Products({ products, onAdd, onEdit, onDelete }) {
   return (
     <>
       <div className="toolbar">
-        <h1>المنتجات</h1>
         <span className="count">{products.length} منتج</span>
         <span className="sp" />
         <button className="btn btn-primary" type="button" onClick={onAdd}>＋ منتج جديد</button>
@@ -19,7 +18,17 @@ export default function Products({ products, onAdd, onEdit, onDelete }) {
         {!products.length ? (
           <div className="card empty">مفيش منتجات لسه. اضغط «＋ منتج جديد» وزوّد أول منتج.</div>
         ) : products.map((p, i) => {
-          const img = (p.images && p.images[0]) ? p.images[0] : PLACEHOLDER;
+          if (!isProductObject(p)) {
+            return (
+              <div className="card pcard" key={'corrupt-' + i}>
+                <div className="info">
+                  <div className="nm">⚠ منتج تالف في البيانات (موضع {i + 1})</div>
+                  <div className="meta">قيمة مخزّنة مش صالحة — مش هتتعدّل ولا هتتحذف لوحدها، والحفظ هيترفض لحد ما تتصلّح البيانات.</div>
+                </div>
+              </div>
+            );
+          }
+          const img = (p.images && p.images[0]) ? adminImageSrc(p.images[0]) : PLACEHOLDER;
           return (
             <div className="card pcard" key={p.slug || i}>
               <img

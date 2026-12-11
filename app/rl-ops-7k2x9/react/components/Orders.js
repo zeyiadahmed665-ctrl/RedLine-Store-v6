@@ -78,7 +78,6 @@ export default function Orders({ ordersDb, orders, failed, onReload, onStatusCha
   if (!ordersDb) {
     return (
       <>
-        <div className="toolbar"><h1>الأوردرات</h1></div>
         <div className="banner" style={{ background: '#fff' }}>
           تسجيل الطلبات في قاعدة البيانات مش متظبط لسه. بعد ما تعمل إعداد MongoDB (دليل <b>docs/guide-db-ar.md</b>) الطلبات هتظهر هنا وتقدر تحمّلها Excel.
         </div>
@@ -91,13 +90,12 @@ export default function Orders({ ordersDb, orders, failed, onReload, onStatusCha
   return (
     <>
       <div className="toolbar">
-        <h1>الأوردرات</h1>
         <span className="count">
-          {orders === null ? '' : (filtered.length + ' من ' + orders.length + ' طلب')}
+          {orders === null ? '' : (filtered.length + ' من ' + orders.length + ' طلب معروض (آخر 100 طلب)')}
         </span>
         <span className="sp" />
         <button className="btn btn-ghost" type="button" onClick={onReload}>تحديث</button>
-        <a className="btn btn-primary" href={ordersCsvUrl()} download>تحميل Excel (CSV)</a>
+        <a className="btn btn-primary" href={ordersCsvUrl()} download>تحميل CSV من الخادم (آخر 1000 طلب)</a>
       </div>
 
       {statusMsg ? (

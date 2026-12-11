@@ -2,8 +2,10 @@
 /* =========================================================
    HeroSelector — اختيار منتجات البانر الرئيسي
    لحد 4 منتجات، وترتيب الاختيار هو ترتيب العرض في البانر.
-   المنتج لازم يكون متاح للبيع وعنده صورة.
+   المنتج لازم يكون متاح للبيع وعنده صورة عشان يختار جديد،
+   لكن المختار المتوقف يقدر يتشال دايمًا.
    ========================================================= */
+import { adminImageSrc, heroToggleBlocked } from '../lib/variantUtils';
 
 export default function HeroSelector({ products, heroProductSlugs, onToggle }) {
   const choices = products.filter((p) => p && p.slug && p.images && p.images[0]);
@@ -18,9 +20,12 @@ export default function HeroSelector({ products, heroProductSlugs, onToggle }) {
         {!choices.length ? (
           <div className="empty" style={{ gridColumn: '1/-1' }}>أضف منتجات متاحة بصور عشان تقدر تختارها للبانر.</div>
         ) : choices.map((p) => {
-          const isSelected = heroProductSlugs.indexOf(p.slug) !== -1;
+          const selIdx = heroProductSlugs.indexOf(p.slug);
+          const isSelected = selIdx !== -1;
           const disabled = p.active === false;
-          const blocked = disabled || (!isSelected && heroProductSlugs.length >= 4);
+          const blocked = heroToggleBlocked({
+            active: p.active, selected: isSelected, selectedCount: heroProductSlugs.length
+          });
           return (
             <label
               key={p.slug}
@@ -33,13 +38,14 @@ export default function HeroSelector({ products, heroProductSlugs, onToggle }) {
                 onChange={(e) => onToggle(p.slug, e.target.checked)}
               />
               <img
-                src={p.images[0]}
+                src={adminImageSrc(p.images[0])}
                 alt=""
                 onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
               />
               <span className="name">
+                {isSelected ? <span className="hero-order">{selIdx + 1}</span> : null}
                 {p.title || 'منتج بدون اسم'}
-                {disabled ? (<><br /><small>متوقف</small></>) : null}
+                {disabled ? (<><br /><small>{isSelected ? 'متوقف — شيل علامة الاختيار لإزالته من البانر' : 'متوقف'}</small></>) : null}
               </span>
             </label>
           );

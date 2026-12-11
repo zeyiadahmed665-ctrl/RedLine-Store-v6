@@ -29,6 +29,8 @@ const STATUS_ERROR_TEXT = {
   'no-db': 'الطلبات مش مربوطة بقاعدة بيانات، فتغيير الحالة مش متاح في الوضع ده',
   invalid: 'الحالة المطلوبة مش صالحة',
   'not-found': 'الطلب ده مش موجود في قاعدة البيانات',
+  stock: 'المخزون المعدود مش كفاية لنقل الطلب ده من «مرتجع» — مفيش حاجة اتغيّرت. عدّ المخزون الأول وبعدين حاول تاني',
+  conflict: 'حصل تعارض: الطلب اتغيّر في جلسة تانية — حدّث القائمة وراجع الحالة الحالية وبعدين حاول تاني',
   db: 'حصلت مشكلة في قاعدة البيانات'
 };
 
@@ -79,7 +81,7 @@ export default function Dashboard({
       const { data } = await updateOrderStatus(orderId, nextStatus);
       if (!data || !data.ok) {
         const code = data && data.error;
-        return { ok: false, message: STATUS_ERROR_TEXT[code] || (data && data.message) || 'الخادم رفض التغيير' };
+        return { ok: false, message: STATUS_ERROR_TEXT[code] || 'الخادم رفض التغيير — الحالة متغيّرتش' };
       }
       setOrders((prev) => (Array.isArray(prev)
         ? prev.map((o) => (o && o.orderId === data.orderId ? { ...o, status: data.status } : o))
@@ -121,6 +123,9 @@ export default function Dashboard({
                 <path d={item.icon} />
               </svg>
               <span>{item.label}</span>
+              {item.key === 'products' && dirty ? (
+                <span className="side-badge" title="في تعديلات مش محفوظة">!</span>
+              ) : null}
               {item.key === 'orders' && ordersDb && Array.isArray(orders) && orders.length ? (
                 <span className="side-badge">{orders.length}</span>
               ) : null}
@@ -138,7 +143,7 @@ export default function Dashboard({
           <h1>{TITLES[section]}</h1>
           <span className="tag">لوحة التحكم</span>
           <span className="sp" />
-          {section === 'products' && dirty ? <span className="tag warn">في تعديلات مش محفوظة</span> : null}
+          {dirty ? <span className="tag warn">في تعديلات مش محفوظة</span> : null}
         </div>
 
         <div className="content">
@@ -162,7 +167,7 @@ export default function Dashboard({
                   </div>
                   {ordersDb && Array.isArray(orders) && orders.length ? (
                     <div className="card" style={{ marginTop: 14 }}>
-                      <h3 style={{ margin: '0 0 10px', fontSize: 14 }}>توزيع الطلبات حسب الحالة</h3>
+                      <h3 style={{ margin: '0 0 10px', fontSize: 14 }}>توزيع الطلبات حسب الحالة (آخر 100 طلب)</h3>
                       <div className="schips" style={{ margin: 0 }}>
                         {ORDER_STATUSES.map((s) => (
                           <span key={s.key} className="schip" style={{ cursor: 'default' }}>

@@ -34,10 +34,13 @@ export default function AdminApp() {
     toastTimer.current = setTimeout(() => setToastMsg(''), 2200);
   }, []);
 
+  /* بيرجع 'ok' / 'auth' / 'error' عشان شاشة الدخول تفرّق بين
+     كلمة سر غلط وفشل تحميل بعد دخول ناجح */
   const loadState = useCallback(async () => {
     try {
       const { status, data } = await fetchState();
-      if (status === 401 || !data || !data.ok) { setPhase('login'); return; }
+      if (status === 401 || (data && data.error === 'auth')) { setPhase('login'); return 'auth'; }
+      if (!data || !data.ok) { setPhase('login'); return 'error'; }
       setProducts(Array.isArray(data.products) ? data.products : []);
       setHeroProductSlugs(Array.isArray(data.heroProductSlugs) ? data.heroProductSlugs.slice(0, 4) : []);
       setCatalogVersion(Number.isInteger(data.catalogVersion) ? data.catalogVersion : null);
@@ -47,8 +50,10 @@ export default function AdminApp() {
       setDirty(false);
       setSaveError(null);
       setPhase('panel');
+      return 'ok';
     } catch (e) {
       setPhase('login');
+      return 'error';
     }
   }, []);
 
@@ -62,6 +67,7 @@ export default function AdminApp() {
   }, [dirty]);
 
   async function handleLogout() {
+    if (dirty && !window.confirm('في تعديلات مش محفوظة — تسجل خروج وتضيّعها؟')) return;
     try { await apiLogout(); } catch (e) { /* بنخرج محليًا على أي حال */ }
     setPhase('login');
   }
@@ -95,9 +101,10 @@ export default function AdminApp() {
     } else {
       setProducts([...products, p]);
     }
+    const wasEdit = !!(editor && editor.index >= 0);
     setDirty(true);
     setEditor(null);
-    toast('اتضاف — متنساش تضغط حفظ');
+    toast((wasEdit ? 'اتعدل' : 'اتضاف') + ' — متنساش تضغط حفظ');
   }
 
   async function handleSave() {
@@ -119,6 +126,12 @@ export default function AdminApp() {
           toast('حصل تعارض — أعد التحميل الأول');
         } else if (data && data.error === 'auth') {
           setPhase('login');
+        } else if (data && data.error === 'empty') {
+          setSaveError(['الكتالوج فاضي — لازم منتج واحد على الأقل عشان الحفظ يتم. مفيش حاجة اتحفظت.']);
+          toast('الكتالوج فاضي — مفيش حاجة اتحفظت');
+        } else if (data && data.error === 'too-many-products') {
+          setSaveError(['عدد المنتجات أكبر من الحد المسموح (60 منتج) — مفيش حاجة اتحفظت ولا اتقصّت. قلّل العدد واحفظ تاني.']);
+          toast('المنتجات أكتر من 60 — مفيش حاجة اتحفظت');
         } else {
           toast(data && data.error === 'storage' ? 'التخزين مش متظبط' : 'مش اتحفظ، جرب تاني');
         }

@@ -10,7 +10,8 @@ import { useRef, useState } from 'react';
 import VariantsTable from './VariantsTable';
 import { uploadImage } from '../lib/adminApi';
 import {
-  parseSizes, isVariantObject, rawCountValue, applyStockEdit, generateMissingVariants
+  parseSizesDetailed, buildEditorOffers, adminImageSrc,
+  isVariantObject, rawCountValue, applyStockEdit, generateMissingVariants
 } from '../lib/variantUtils';
 
 /* تجهيز نسخة العمل: بنضيف لكل متغير سليم حقول الإدخال الخام
@@ -88,6 +89,21 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
   const [price2, setPrice2] = useState(() => offerPrice(makeWork(product), 2));
   const [price3, setPrice3] = useState(() => offerPrice(makeWork(product), 3));
   const fileRef = useRef(null);
+  /* لقطة الحالة الابتدائية عشان قفل المحرر بعد تعديل يطلب تأكيد */
+  const [initialSnapshot] = useState(() => JSON.stringify({
+    work: makeWork(product),
+    sizesText: makeWorkSizes(product),
+    price2: offerPrice(makeWork(product), 2),
+    price3: offerPrice(makeWork(product), 3)
+  }));
+
+  function isModified() {
+    return JSON.stringify({ work, sizesText, price2, price3 }) !== initialSnapshot;
+  }
+  function requestClose() {
+    if (isModified() && !window.confirm('في تعديلات في المحرر مش مطبقة — تقفل وتضيّعها؟')) return;
+    onClose();
+  }
 
   function makeWorkSizes(p) {
     // منتج موجود بمقاسات فاضية يفضل فاضي (الحفظ هيطلب مقاسات
@@ -122,10 +138,15 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
   }
 
   function handleGenerate() {
+    const parsed = parseSizesDetailed(sizesText);
+    if (parsed.invalid.length) {
+      toast('مقاسات مش صالحة: ' + parsed.invalid.join('، ') + ' — صلّحها الأول');
+      return;
+    }
     let added = 0;
     setWork((prev) => {
       const w = harvest(prev);
-      w.sizes = parseSizes(sizesText);
+      w.sizes = parsed.sizes;
       added = generateMissingVariants(w);
       w.variants = w.variants.map((v) => (isVariantObject(v) && v._stockRaw == null ? {
         ...v,
@@ -184,12 +205,17 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
     p.description = String(w.description || '').trim();
     p.descriptionEn = String(w.descriptionEn || '').trim();
     p.price = Number(w.price) || 0;
-    const p2 = Number(price2) || 0;
-    const p3 = Number(price3) || 0;
-    p.offers = [{ qty: 1, price: p.price }];
-    if (p2 > 0) p.offers.push({ qty: 2, price: p2 });
-    if (p3 > 0) p.offers.push({ qty: 3, price: p3 });
-    p.sizes = parseSizes(sizesText);
+    const built = buildEditorOffers({
+      price: p.price, price2Raw: price2, price3Raw: price3, existingOffers: w.offers
+    });
+    if (built.error) { toast(built.error); return; }
+    p.offers = built.offers;
+    const parsedSizes = parseSizesDetailed(sizesText);
+    if (parsedSizes.invalid.length) {
+      toast('مقاسات مش صالحة: ' + parsedSizes.invalid.join('، ') + ' — اكتب أرقام أو S/M/L/XL');
+      return;
+    }
+    p.sizes = parsedSizes.sizes;
     p.colors = (w.colors || [])
       .filter((c) => c && String(c.name || '').trim())
       .map((c) => ({ id: c.id || '', name: String(c.name).trim(), hex: c.hex || '#888888' }));
@@ -205,11 +231,11 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
   }
 
   return (
-    <div className="ov" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="ov" onClick={(e) => { if (e.target === e.currentTarget) requestClose(); }}>
       <div className="dlg">
         <div className="dlg-head">
           <h2>{isNew ? 'منتج جديد' : 'تعديل المنتج'}</h2>
-          <button className="btn btn-ghost btn-sm" type="button" onClick={onClose}>✕</button>
+          <button className="btn btn-ghost btn-sm" type="button" onClick={requestClose}>✕</button>
         </div>
         <div className="dlg-body">
           <div className="f">
@@ -217,7 +243,7 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
             <div className="thumbs">
               {work.images.length ? work.images.map((src, k) => (
                 <div className="thumb" key={k}>
-                  <img src={src} alt="" />
+                  <img src={adminImageSrc(src)} alt="" />
                   {k === 0 ? <span className="main">الرئيسية</span> : null}
                   <button className="x" type="button" title="حذف" onClick={() => structural((w) => { w.images.splice(k, 1); })}>✕</button>
                   <span className="mv">
@@ -251,10 +277,10 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
 
           <div className="row2">
             <div className="f"><label>سعر القطعة الواحدة</label><input type="number" min="1" step="1" value={work.price == null ? '' : work.price} onChange={(e) => updateField('price', e.target.value)} /></div>
-            <div className="f"><label>سعر قطعتين</label><input type="number" min="0" step="1" value={price2} onChange={(e) => setPrice2(e.target.value)} /></div>
+            <div className="f"><label>سعر قطعتين</label><input type="text" inputMode="numeric" value={price2} onChange={(e) => setPrice2(e.target.value)} /></div>
           </div>
           <div className="row2">
-            <div className="f"><label>سعر 3 قطع</label><input type="number" min="0" step="1" value={price3} onChange={(e) => setPrice3(e.target.value)} /></div>
+            <div className="f"><label>سعر 3 قطع</label><input type="text" inputMode="numeric" value={price3} onChange={(e) => setPrice3(e.target.value)} /></div>
             <div className="f">
               <label>المقاسات</label>
               <input type="text" value={sizesText} onChange={(e) => setSizesText(e.target.value)} />
@@ -301,7 +327,7 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
           </div>
         </div>
         <div className="dlg-foot">
-          <button className="btn btn-ghost" type="button" onClick={onClose}>إلغاء</button>
+          <button className="btn btn-ghost" type="button" onClick={requestClose}>إلغاء</button>
           <button className="btn btn-primary" type="button" onClick={apply}>تمام</button>
         </div>
       </div>

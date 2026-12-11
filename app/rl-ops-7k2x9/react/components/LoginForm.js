@@ -20,7 +20,15 @@ export default function LoginForm({ onSuccess }) {
     setError('');
     try {
       const { status, data } = await login(password);
-      if (data && data.ok) { onSuccess(); return; }
+      if (data && data.ok) {
+        /* الدخول نجح؛ لو تحميل اللوحة فشل نقول كده صراحة بدل
+           ما نرجع لشاشة دخول معطّلة من غير تفسير */
+        const loaded = await onSuccess();
+        if (loaded !== 'ok') {
+          setError('كلمة السر صح، بس معرفناش نحمّل بيانات اللوحة — جرب تدخل تاني.');
+        }
+        return;
+      }
       if (status === 500 || (data && data.error === 'setup')) {
         setSetupMissing(true);
       } else if (status === 429 || (data && data.error === 'rate')) {
@@ -30,8 +38,9 @@ export default function LoginForm({ onSuccess }) {
       }
     } catch (err) {
       setError('مش قادر أوصل للخادم، جرب تاني.');
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   return (

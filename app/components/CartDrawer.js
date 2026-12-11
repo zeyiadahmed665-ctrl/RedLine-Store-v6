@@ -4,7 +4,8 @@ import SafeImg from './SafeImg';
 
 export default function CartDrawer() {
   const s = useStore();
-  const { T, money, cart, cartTotal, drawerShown, drawerOn, closeDrawer, toast } = s;
+  const { T, money, cart, cartTotal, cartIssuesList, drawerShown, drawerOn, closeDrawer, toast } = s;
+  const hasUnpriced = !!(cartIssuesList && cartIssuesList.length);
 
   const goCheckout = () => {
     if (!cart.length) { s.showToast(T('toast.cartEmpty')); return; }
@@ -31,13 +32,16 @@ export default function CartDrawer() {
             </p>
           ) : cart.map((l, i) => {
             const product = s.productBySlug(l.slug);
+            const priced = s.isPricedLine ? s.isPricedLine(l) : true;
             return (
-              <div className="cart-line" key={l.slug + '|' + l.color + '|' + l.size}>
+              <div className={'cart-line' + (priced ? '' : ' is-unpriced')} key={l.slug + '|' + l.color + '|' + l.size}>
                 <SafeImg className="cart-line-thumb" src={product ? product.images[0] : ''} alt="" />
                 <div className="cart-line-main">
                   <div className="cart-line-title">{s.lineTitle(l)}</div>
                   <div className="cart-line-meta">{T('cart.meta', { color: s.colorLabel(l), size: l.size })}</div>
-                  <div className="cart-line-price">{money(s.priceFor(l.slug, l.qty))}</div>
+                  {priced
+                    ? <div className="cart-line-price">{money(s.priceFor(l.slug, l.qty))}</div>
+                    : <div className="cart-line-warning" role="note">{T('cart.unpricedLine', { qty: l.qty })}</div>}
                   <div className="qty">
                     <button type="button" aria-label={T('cart.minus')} onClick={() => s.changeLine(i, 'minus')}>−</button>
                     <span>{l.qty}</span>
@@ -50,7 +54,7 @@ export default function CartDrawer() {
           })}
         </div>
         <div className="drawer-foot">
-          <div className="drawer-total"><span>{T('cart.total')}</span><b id="cartTotal">{money(cartTotal)}</b></div>
+          <div className="drawer-total"><span>{T('cart.total')}{hasUnpriced ? ' — ' + T('cart.totalIncomplete') : ''}</span><b id="cartTotal">{money(cartTotal)}</b></div>
           <p className="mini-note" id="cartShip">{T('cart.freeShipping')}</p>
           <button className="btn btn-primary" id="goCheckout" type="button" onClick={goCheckout}>{T('cart.checkout')}</button>
         </div>

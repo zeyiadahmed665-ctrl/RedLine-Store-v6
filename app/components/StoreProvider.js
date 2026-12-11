@@ -196,6 +196,16 @@ export default function StoreProvider({ data, children }) {
 
   const cartCount = cart.reduce((a, l) => a + Number(l.qty), 0);
   const cartTotal = cart.reduce((a, l) => a + priceFor(l.slug, l.qty), 0);
+  /* سطور سلة قديمة كميتها لم تعد مسعّرة: تعليم للعرض ومنع
+     إرسال فقط — السلة نفسها لا تُحذف ولا تُعدَّل صامتًا */
+  const isPricedLine = useCallback((line) => {
+    const p = productBySlug(line && line.slug);
+    return quantity.isPricedQty(p ? p.offers : [], line && line.qty);
+  }, [productBySlug]);
+  const cartIssuesList = quantity.cartIssues(cart, (line) => {
+    const p = productBySlug(line.slug);
+    return p ? p.offers : [];
+  });
   const colorLabel = (line) => colorMap[line.color] || line.colorName || '';
   const lineTitle = (line) => {
     const p = productBySlug(line.slug);
@@ -352,7 +362,8 @@ export default function StoreProvider({ data, children }) {
     sel, setQty, stepSelQty, setColor, setSize, stockOf, stockStateOf, refreshStock,
     pending, pendingQtyOf, stepPending, pendingLines, clearPending, clearPendingFor, addAllToCart,
     failedCombo, setFailedCombo,
-    cart, setCart, cartCount, cartTotal, addToCart, changeLine, currentLines, checkoutLines,
+    cart, setCart, cartCount, cartTotal, isPricedLine, cartIssuesList,
+    addToCart, changeLine, currentLines, checkoutLines,
     drawerShown, drawerOn, openDrawer, closeDrawer,
     sizeModal, setSizeModal,
     toast, showToast, waLink, inquiryLink

@@ -28,6 +28,8 @@ const DICT = {
     'cart.plus': 'زيادة',
     'cart.meta': '{color} · مقاس {size}',
     'cart.close': 'إغلاق',
+    'cart.unpricedLine': 'الكمية {qty} مش من كميات العروض الحالية — عدّل الكمية أو احذف السطر',
+    'cart.totalIncomplete': 'الإجمالي غير مكتمل',
 
     'home.products': 'المنتجات',
     'home.countOne': '{n} منتج',
@@ -68,6 +70,7 @@ const DICT = {
     'order.errStockCombo': 'المخزون اتغيّر وانت بتطلب: {color} مقاس {size} ما بقاش متاح بالكمية دي. راجع التركيبة دي وجرب تاني — طلبك ما اتسجلش.',
     'order.errMissingCombo': 'التركيبة دي مش موجودة: {color} مقاس {size} مش متاحة للمنتج ده. اختار لون أو مقاس تاني وجرب تاني — طلبك ما اتسجلش.',
     'order.errUnpricedCombo': 'الكمية دي مش مسعّرة: {color} مقاس {size} كميتها مش من كميات العروض. عدّل كمية التركيبة دي وجرب تاني — طلبك ما اتسجلش.',
+    'order.errUnpricedCartLine': 'الكمية دي مش متاحة: {color} مقاس {size} كمية {qty} مش من كميات العروض الحالية. عدّل الكمية أو احذف السطر من السلة وجرب تاني — طلبك ما اتبعتش.',
     'order.pendingExcluded': 'تنبيه: اختيار {color} مقاس {size} مش هيتضاف للطلب ده ({reason}). سلتك زي ما هي، والاختيار لسه موجود فوق عشان تعدّله.',
     'order.reasonStock': 'الكمية بعد الدمج أكبر من المتاح',
     'order.reasonUnpriced': 'الكمية بعد الدمج مش من كميات العروض المسعّرة',
@@ -215,6 +218,8 @@ const DICT = {
     'cart.plus': 'Increase',
     'cart.meta': '{color} · Size {size}',
     'cart.close': 'Close',
+    'cart.unpricedLine': 'Quantity {qty} is not one of the current offer quantities — adjust the quantity or remove the line',
+    'cart.totalIncomplete': 'Total incomplete',
 
     'home.products': 'Products',
     'home.countOne': '{n} product',
@@ -255,6 +260,7 @@ const DICT = {
     'order.errStockCombo': 'Stock changed while you were ordering: {color} size {size} is no longer available in that quantity. Adjust that combination and try again — your order was not placed.',
     'order.errMissingCombo': 'That combination does not exist: {color} size {size} is not available for this product. Pick another color or size and try again — your order was not placed.',
     'order.errUnpricedCombo': 'That quantity is not priced: {color} size {size} quantity is not one of the offer quantities. Adjust that combination quantity and try again — your order was not placed.',
+    'order.errUnpricedCartLine': 'That quantity is unavailable: {color} size {size} quantity {qty} is not one of the current offer quantities. Adjust the quantity or remove the line from your cart and try again — your order was not sent.',
     'order.pendingExcluded': 'Note: your {color} size {size} selection will not be added to this order ({reason}). Your cart is unchanged, and the selection is still above so you can adjust it.',
     'order.reasonStock': 'merged quantity exceeds available stock',
     'order.reasonUnpriced': 'merged quantity is not a priced offer quantity',
