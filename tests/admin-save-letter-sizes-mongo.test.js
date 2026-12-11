@@ -52,6 +52,7 @@ const runEditor = new Function(
   '  var price2 = offerPrice(makeWork(product), 2);\n' +
   '  var price3 = offerPrice(makeWork(product), 3);\n' +
   '  var toast = hooks.toast, onApply = hooks.onApply;\n' +
+  '  var isNew = !(product && product.slug);\n' +
   extractFunction(editorSrc, 'apply') + '\n  apply();\n}'
 )(vu.parseSizes, vu.parseSizesDetailed, vu.buildEditorOffers, vu.isVariantObject, vu.rawCountValue, vu.applyStockEdit);
 function buildApplied(product) {

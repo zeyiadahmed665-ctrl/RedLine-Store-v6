@@ -6,7 +6,7 @@
    الأول بنفس قواعد collect() في اللوحة القديمة — خصوصًا
    تمرير قيم المخزون الخام زي ما هي للتحقق الصارم على الخادم.
    ========================================================= */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import VariantsTable from './VariantsTable';
 import { uploadImage } from '../lib/adminApi';
 import {
@@ -100,10 +100,16 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
   function isModified() {
     return JSON.stringify({ work, sizesText, price2, price3 }) !== initialSnapshot;
   }
+  const [closePrompt, setClosePrompt] = useState(false);
   function requestClose() {
-    if (isModified() && !window.confirm('في تعديلات في المحرر مش مطبقة — تقفل وتضيّعها؟')) return;
+    if (isModified()) { setClosePrompt(true); return; }
     onClose();
   }
+  useEffect(() => {
+    function onKey(e) { if (e.key === 'Escape') requestClose(); }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
 
   function makeWorkSizes(p) {
     // منتج موجود بمقاسات فاضية يفضل فاضي (الحفظ هيطلب مقاسات
@@ -208,12 +214,12 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
     const built = buildEditorOffers({
       price: p.price, price2Raw: price2, price3Raw: price3, existingOffers: w.offers
     });
-    if (built.error) { toast(built.error); return; }
+    if (built.error) { toast(built.error); return false; }
     p.offers = built.offers;
     const parsedSizes = parseSizesDetailed(sizesText);
     if (parsedSizes.invalid.length) {
       toast('مقاسات مش صالحة: ' + parsedSizes.invalid.join('، ') + ' — اكتب أرقام أو S/M/L/XL');
-      return;
+      return false;
     }
     p.sizes = parsedSizes.sizes;
     p.colors = (w.colors || [])
@@ -223,11 +229,12 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
     p.active = w.active !== false;
     p.images = w.images || [];
 
-    if (!p.title) { toast('اكتب اسم المنتج'); return; }
-    if (!(p.price > 0)) { toast('اكتب سعر صح'); return; }
-    if (!p.sizes.length) { toast('اكتب مقاسات صحيحة (أرقام أو S/M/L/XL)'); return; }
-    if (!p.images.length) { toast('ضيف صورة واحدة على الأقل'); return; }
+    if (!p.title) { toast('اكتب اسم المنتج'); return false; }
+    if (!(p.price > 0)) { toast('اكتب سعر صح'); return false; }
+    if (!p.sizes.length) { toast('اكتب مقاسات صحيحة (أرقام أو S/M/L/XL)'); return false; }
+    if (isNew && !p.images.length) { toast('ضيف صورة واحدة على الأقل'); return false; }
     onApply(p);
+    return true;
   }
 
   return (
@@ -262,6 +269,7 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
               <input ref={fileRef} type="file" accept="image/*" multiple onChange={handleFiles} />
             </label>
             <div className="hint">أول صورة هي اللي تظهر في اللستة. الصور بتتصغّر أوتوماتيك قبل الرفع.</div>
+            {!isNew && !work.images.length ? <div className="hint" style={{ color: '#b45309' }}>تنبيه: المنتج ده بلا صورة ومش هيظهر في الصفحة الرئيسية — تقدر تعدّل وتحفظ عادي، وضيف صورة لما تجهز.</div> : null}
           </div>
 
           <div className="row2">
@@ -330,6 +338,14 @@ export default function ProductEditor({ product, isNew, onClose, onApply, toast 
           <button className="btn btn-ghost" type="button" onClick={requestClose}>إلغاء</button>
           <button className="btn btn-primary" type="button" onClick={apply}>تمام</button>
         </div>
+        {closePrompt ? (
+          <div className="close-prompt" role="alertdialog" aria-label="تعديلات غير مطبقة" style={{ borderTop: '1px solid var(--line)', padding: '12px 16px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontWeight: 800 }}>في تعديلات مش مطبقة — تعمل إيه؟</span>
+            <button className="btn btn-primary btn-sm" type="button" onClick={() => { apply(); }}>طبّق واقفل</button>
+            <button className="btn btn-ghost btn-sm" type="button" onClick={() => { setClosePrompt(false); onClose(); }}>اقفل دون تطبيق</button>
+            <button className="btn btn-ghost btn-sm" type="button" onClick={() => setClosePrompt(false)}>ارجع للتعديل</button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -781,6 +781,7 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
   $('dlgClose').addEventListener('click', closeEditor);
   $('dlgCancel').addEventListener('click', closeEditor);
   $('ov').addEventListener('click', function(e){ if (e.target === this) closeEditor(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && $('ov').classList.contains('on')) closeEditor(); });
 
   $('dlgSave').addEventListener('click', function(){
     var offerFields = [['fPrice2', 'سعر قطعتين'], ['fPrice3', 'سعر 3 قطع']];
@@ -801,7 +802,7 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     var p = collect();
     if (!p.title) { toast('اكتب اسم المنتج'); return; }
     if (!(p.price > 0)) { toast('اكتب سعر صح'); return; }
-    if (!p.images.length) { toast('ضيف صورة واحدة على الأقل'); return; }
+    if (!wasEdit && !p.images.length) { toast('ضيف صورة واحدة على الأقل'); return; }
     if (!p.slug) p.slug = slugOf(p.title);
     if (state.idx >= 0) state.products[state.idx] = p;
     else state.products.push(p);
