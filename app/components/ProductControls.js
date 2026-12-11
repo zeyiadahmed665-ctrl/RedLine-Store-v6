@@ -40,31 +40,31 @@ export function CopyLinkButton() {
 }
 
 export function OffersBlock() {
-  /* العروض إرشادية: الكمية بتتختار لكل تركيبة في الشبكة تحت */
-  const { product, T, money, waLink, sel, setQty } = useStore();
-  if (!product || product.offers.length < 2) return null;
+  const { product, T, money, waLink, sel, stepSelQty, priceFor, slug } = useStore();
+  if (!product || !product.offers.length) return null;
   const first = product.offers[0].price;
+  const qty = Number(sel.qty) || product.offers[0].qty;
+  const total = priceFor(slug, qty);
+  const save = first * qty - total;
+  const label = qty === 1 ? T('product.qty1') : (qty === 2 ? T('product.qty2') : T('product.qtyN', { n: qty }));
   return (
     <section className="block">
       <div className="block-head"><h2>{T('product.qty')}</h2><span className="hint">{T('product.qtyHint')}</span></div>
       <div className="offers" id="offers">
-        {product.offers.map((o) => {
-          const save = first * o.qty - o.price;
-          const label = o.qty === 1 ? T('product.qty1') : (o.qty === 2 ? T('product.qty2') : T('product.qtyN', { n: o.qty }));
-          return (
-            <button type="button" key={o.qty} onClick={() => setQty(o.qty)} className={'offer' + (Number(sel.qty) === Number(o.qty) ? ' is-on' : '')}
-              data-qty={o.qty} data-price={o.price}>
-              <span className="offer-radio" />
-              <span className="offer-main">
-                <span className="offer-title">{label}</span>
-                <span className={'offer-sub' + (save > 0 ? ' is-save' : '')}>
-                  {save > 0 ? T('product.save', { amount: money(save) }) : T('product.basePrice')}
-                </span>
-              </span>
-              <span className="offer-price">{money(o.price)}</span>
-            </button>
-          );
-        })}
+        <div className="offer is-on">
+          <span className="offer-main">
+            <span className="offer-title">{label}</span>
+            <span className={'offer-sub' + (save > 0 ? ' is-save' : '')}>
+              {save > 0 ? T('product.save', { amount: money(save) }) : T('product.basePrice')}
+            </span>
+          </span>
+          <span className="qty-ctrl">
+            <button type="button" aria-label="-" onClick={() => stepSelQty(-1)}>−</button>
+            <span>{qty}</span>
+            <button type="button" aria-label="+" onClick={() => stepSelQty(1)}>+</button>
+          </span>
+          <span className="offer-price">{money(total)}</span>
+        </div>
       </div>
       <p className="mini-note">
         {T('product.bulkAsk')} <a href={waLink(T('product.waBulk', { title: product.title }))} id="bulkWhats">{T('product.bulkLink')}</a>
