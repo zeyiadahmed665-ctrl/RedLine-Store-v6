@@ -41,7 +41,7 @@ export function CopyLinkButton() {
 
 export function OffersBlock() {
   /* العروض إرشادية: الكمية بتتختار لكل تركيبة في الشبكة تحت */
-  const { product, T, money, waLink } = useStore();
+  const { product, T, money, waLink, sel, setQty } = useStore();
   if (!product || product.offers.length < 2) return null;
   const first = product.offers[0].price;
   return (
@@ -52,7 +52,7 @@ export function OffersBlock() {
           const save = first * o.qty - o.price;
           const label = o.qty === 1 ? T('product.qty1') : (o.qty === 2 ? T('product.qty2') : T('product.qtyN', { n: o.qty }));
           return (
-            <div key={o.qty} className="offer"
+            <button type="button" key={o.qty} onClick={() => setQty(o.qty)} className={'offer' + (Number(sel.qty) === Number(o.qty) ? ' is-on' : '')}
               data-qty={o.qty} data-price={o.price}>
               <span className="offer-radio" />
               <span className="offer-main">
@@ -62,7 +62,7 @@ export function OffersBlock() {
                 </span>
               </span>
               <span className="offer-price">{money(o.price)}</span>
-            </div>
+            </button>
           );
         })}
       </div>
