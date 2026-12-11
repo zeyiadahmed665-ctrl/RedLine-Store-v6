@@ -1560,3 +1560,7 @@ html[dir="rtl"] .home-hero-cta:hover svg{transform:scaleX(-1) translateX(3px)}
 @media (prefers-reduced-motion:reduce){.card-wrap,.card-add-btn{transition:none}}
 .home-hero:not(.has-products){min-height:340px;background:radial-gradient(circle at 18% 58%,transparent 0 92px,rgba(225,19,27,.28) 93px 95px,transparent 96px 132px,rgba(225,19,27,.16) 133px 135px,transparent 136px),radial-gradient(42% 72% at 18% 58%,rgba(225,19,27,.34),transparent 68%),radial-gradient(58% 90% at 88% 42%,rgba(225,19,27,.42),transparent 62%),linear-gradient(125deg,#030303 8%,#100507 58%,#2a0508 100%)}
 @media(max-width:520px){.home-hero:not(.has-products){min-height:300px}}
+.qty-ctrl{display:inline-flex;align-items:center;gap:10px;background:#17171c;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:5px}
+.qty-ctrl button{width:36px;height:36px;border:0;border-radius:50%;background:linear-gradient(135deg,#f20d18,#8f060d);color:#fff;font-size:22px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 0 16px rgba(242,13,24,.35)}
+.qty-ctrl button:active{transform:scale(.94)}
+.qty-ctrl span{min-width:24px;text-align:center;font-weight:900;font-size:17px;color:#fff}
