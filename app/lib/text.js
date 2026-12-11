@@ -73,7 +73,7 @@ export function makeUrls(baseUrl, lang) {
   };
   // صور جوجل درايف بتمر على /api/img عشان معاينة اللينك تبقى من نفس الدومين
   const ogImage = (img) => {
-    const raw = String(img || 'assets/img/og-default.png');
+    const raw = String(img || '/assets/img/og-default.png');
     if (/^(https?:)?\/\/(drive\.google\.com|lh[3-6]\.googleusercontent\.com|docs\.google\.com)/i.test(raw)) {
       return abs('/api/img?u=' + encodeURIComponent(raw));
     }
@@ -92,4 +92,13 @@ export function splitNote(note) {
 // ترتيب جدول المقاسات تصاعدياً من الأصغر للأكبر
 export function sortChart(chart) {
   return (Array.isArray(chart) ? chart.slice() : []).sort((a, b) => Number(a.size) - Number(b.size));
+}
+
+// مسار صورة نسبي (assets/...) بيتحل غلط تحت مسارات متداخلة
+// (/product/<slug>/assets/... = 404) — بنخليه من جذر الموقع.
+// أي مسار مطلق أو رابط كامل أو data: بيعدّي زي ما هو.
+export function assetSrc(src) {
+  const s = String(src == null ? '' : src).trim();
+  if (/^\.?\/?assets\//i.test(s) && s.charAt(0) !== '/') return '/' + s.replace(/^\.\//, '');
+  return s;
 }

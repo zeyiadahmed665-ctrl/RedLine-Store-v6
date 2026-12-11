@@ -224,7 +224,7 @@ function buildProduct(fields) {
     active: fields.active !== false,
     subtitle: fields.subtitle || '',
     description: fields.description || '',
-    images: fields.images && fields.images.length ? fields.images : ['assets/img/placeholder.svg'],
+    images: fields.images && fields.images.length ? fields.images : ['/assets/img/placeholder.svg'],
     offers,
     price: offers.length ? offers[0].price : 0,
     colors: fields.colors,

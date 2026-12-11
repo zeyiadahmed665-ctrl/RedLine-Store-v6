@@ -1,10 +1,11 @@
 'use client';
+import { assetSrc } from '../lib/text';
 /* صورة بتتحول لـ placeholder لو الرابط باظ */
 export default function SafeImg({ src, alt = '', ...rest }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={assetSrc(src)}
       alt={alt}
       onError={(e) => {
         e.currentTarget.onerror = null;

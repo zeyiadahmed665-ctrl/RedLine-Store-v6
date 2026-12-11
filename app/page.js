@@ -29,7 +29,7 @@ export async function generateMetadata() {
     lang, urls, store,
     title: { absolute: store.storeName + ' | ' + tagline },
     description,
-    ogImage: (products[0] && products[0].images[0]) || 'assets/img/og-default.png',
+    ogImage: (products[0] && products[0].images[0]) || '/assets/img/og-default.png',
     ogType: 'website',
     path: '/'
   });

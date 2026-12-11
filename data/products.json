@@ -5,11 +5,11 @@
     "subtitle": "قطن متين - مقاسات من 32 لـ 44",
     "description": "بنطلون كارجو رجالي من RedLine، قطن متين ومريح، متوفر بمقاسات من 32 لـ 44. شحن مجاني لكل المحافظات ومعاينة قبل الدفع.",
     "images": [
-      "assets/img/p1.jpg",
-      "assets/img/p2.jpg",
-      "assets/img/p3.jpg",
-      "assets/img/p4.jpg",
-      "assets/img/p5.jpg"
+      "/assets/img/p1.jpg",
+      "/assets/img/p2.jpg",
+      "/assets/img/p3.jpg",
+      "/assets/img/p4.jpg",
+      "/assets/img/p5.jpg"
     ],
     "offers": [
       {
