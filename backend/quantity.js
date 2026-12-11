@@ -27,12 +27,22 @@ function offerQtys(offers) {
 }
 
 /* الكميات المسموحة فعلًا: عروض حقيقية لا تتجاوز المخزون المعروف */
+function priceForQty(offers, qty) {
+  const list = (Array.isArray(offers) ? offers : []).filter(o=>Number(o.qty)>=1&&Number(o.price)>0).sort((a,b)=>a.qty-b.qty);
+  const q = Number(qty);
+  if (!list.length || !Number.isInteger(q) || q < 1) return 0;
+  const exact = list.find(o=>Number(o.qty)===q);
+  if (exact) return Number(exact.price);
+  const last = list[list.length-1];
+  if (q < Number(last.qty) || list.length < 3) return 0;
+  const extraUnit = Math.max(0, Number(list[0].price) - 50);
+  return Number(last.price) + (q - Number(last.qty)) * extraUnit;
+}
 function selectableQtys(offers, available) {
-  const qtys = offerQtys(offers);
-  if (available === null || available === undefined) return qtys;
-  const stock = Number(available);
-  if (!Number.isFinite(stock)) return qtys;
-  return qtys.filter((q) => q <= stock);
+  if (!offerQtys(offers).length) return [];
+  let max = 20;
+  if (available !== null && available !== undefined && Number.isFinite(Number(available))) max = Math.min(max, Number(available));
+  return Array.from({length: Math.max(0,max)}, (_,i)=>i+1);
 }
 
 function maxSelectable(offers, available) {
@@ -111,7 +121,7 @@ function cartMergeCheck(existingQty, addQty, offers, available) {
       Number.isFinite(Number(available)) && next > Number(available)) {
     return { ok: false, next, reason: 'stock' };
   }
-  if (!offerQtys(offers).includes(next)) {
+  if (!priceForQty(offers, next)) {
     return { ok: false, next, reason: 'unpriced' };
   }
   return { ok: true, next, reason: null };
@@ -147,7 +157,7 @@ function resolveCartPending(cart, pending, validate) {
 
 /* كمية مسعّرة = كمية عرض فعلية بسعر موجب (نفس قاعدة الخادم) */
 function isPricedQty(offers, qty) {
-  return offerQtys(offers).includes(Number(qty));
+  return priceForQty(offers, qty) > 0;
 }
 
 /* سطور سلة قديمة كميتها لم تعد من كميات العروض: تُعلَّم
@@ -166,7 +176,7 @@ function cartIssues(lines, offersOf) {
 }
 
 module.exports = {
-  offerQtys, selectableQtys, maxSelectable, clampQty, stepQty,
+  offerQtys, priceForQty, selectableQtys, maxSelectable, clampQty, stepQty,
   stepCellQty, lineKeyOf, mergeIdenticalLines, canonicalLines, cartMergeCheck,
   resolveCartPending, isPricedQty, cartIssues
 };

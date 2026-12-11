@@ -1,4 +1,5 @@
 'use strict';
+const quantity = require('./quantity');
 /* =========================================================
    order.js — POST /api/order — استقبال الطلب في قاعدة البيانات
 
@@ -60,9 +61,7 @@ function send(res, code, obj) {
    لو مفيش عرض مطابق بنرجع 0 والطلب بيترفض (مفيش رجوع لسعر القطعة الواحدة) */
 function linePrice(product, qty) {
   const offers = Array.isArray(product && product.offers) ? product.offers : [];
-  const exact = offers.find((o) => Number(o.qty) === Number(qty));
-  const price = exact ? Number(exact.price) : 0;
-  return price > 0 ? price : 0;
+return quantity.priceForQty(offers, qty);
 }
 
 module.exports = async function handler(req, res) {
