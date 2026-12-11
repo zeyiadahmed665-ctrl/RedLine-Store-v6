@@ -5,16 +5,62 @@
     "subtitle": "قطن متين - مقاسات من 32 لـ 44",
     "description": "بنطلون كارجو رجالي من RedLine، قطن متين ومريح، متوفر بمقاسات من 32 لـ 44. شحن مجاني لكل المحافظات ومعاينة قبل الدفع.",
     "images": [
-      "assets/img/p1.jpg",
-      "assets/img/p2.jpg",
-      "assets/img/p3.jpg",
-      "assets/img/p4.jpg",
-      "assets/img/p5.jpg"
+      "/assets/img/p1.jpg",
+      "/assets/img/p2.jpg",
+      "/assets/img/p3.jpg",
+      "/assets/img/p4.jpg",
+      "/assets/img/p5.jpg"
     ],
     "offers": [
-      { "qty": 1, "price": 650 },
-      { "qty": 2, "price": 1200 },
-      { "qty": 3, "price": 1750 }
+      {
+        "qty": 1,
+        "price": 650
+      },
+      {
+        "qty": 2,
+        "price": 1200
+      },
+      {
+        "qty": 3,
+        "price": 1750
+      }
+    ],
+    "price": 650,
+    "sizes": [
+      32,
+      34,
+      36,
+      38,
+      40,
+      42,
+      44
+    ],
+    "colors": [
+      {
+        "id": "navy",
+        "name": "كحلي",
+        "hex": "#22304d"
+      },
+      {
+        "id": "beige",
+        "name": "بيج",
+        "hex": "#d6bd9b"
+      },
+      {
+        "id": "grey",
+        "name": "رمادي فاتح",
+        "hex": "#c6c9ce"
+      },
+      {
+        "id": "black",
+        "name": "أسود",
+        "hex": "#151515"
+      },
+      {
+        "id": "olive",
+        "name": "زيتي",
+        "hex": "#6b7048"
+      }
     ]
   }
 ]

@@ -59,6 +59,8 @@ export function clientData({ store, products, lang }) {
       offers: p.offers,
       images: p.images,
       sizes: p.sizes,
+      // المتاح فقط لكل لون×مقاس (null = غير محسوب/غير متتبع)
+      stock: storeLib.publicStockOf(p),
       colors: (p.colors || []).map((c) => ({ id: c.id, name: i18n.colorName(c, lang), hex: c.hex }))
     };
   });

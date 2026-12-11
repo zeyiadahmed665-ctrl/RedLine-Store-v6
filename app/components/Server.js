@@ -29,7 +29,7 @@ export function Footer({ store, lang, t }) {
   const wa = 'https://wa.me/' + store.whatsapp;
   return (
     <footer className="footer">
-      <img className="footer-logo" src="/assets/img/logo.png" alt={store.storeName || 'Red Line'} width="190" height="38" loading="lazy" />
+      <img className="footer-logo" src="/assets/img/logo-white.png" alt={store.storeName || 'Red Line'} width="190" height="38" loading="lazy" />
       <p className="footer-line">{storeText(store, lang, 'footerLine', '')}</p>
       <a className="footer-wa" href={wa}>{t('footer.wa', { phone: store.whatsappDisplay || store.whatsapp })}</a>
       {store.deliveryTime ? <div className="footer-blank">{t('footer.delivery', { value: store.deliveryTime })}</div> : null}

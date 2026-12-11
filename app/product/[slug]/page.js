@@ -5,7 +5,7 @@ import OrderForm from '../../components/OrderForm';
 import Gallery from '../../components/Gallery';
 import SafeImg from '../../components/SafeImg';
 import { TrustBlock, SizePriceBlock } from '../../components/Server';
-import { CopyLinkButton, OffersBlock, ColorsBlock, SizesBlock, AddButton, SizeModal } from '../../components/ProductControls';
+import { CopyLinkButton, OffersBlock, MultiVariantBlock, SizeModal } from '../../components/ProductControls';
 import { getLang, getUrls, getStore, getProductBySlug, makeT, govName } from '../../lib/server';
 import { loc, money, num, currencyOf, shippingText, sizeNote, linkFor } from '../../lib/text';
 import { buildMetadata } from '../../lib/meta';
@@ -108,11 +108,7 @@ export default async function ProductPage({ params }) {
               <CopyLinkButton />
             </section>
             <OffersBlock />
-            <div className="opt-row">
-              <ColorsBlock />
-              <SizesBlock hasChart={chart.length > 0} />
-            </div>
-            <AddButton />
+            <MultiVariantBlock />
             <TrustBlock store={store} lang={lang} />
             <OrderForm govs={govs} />
             {others.length ? (

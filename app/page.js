@@ -29,7 +29,7 @@ export async function generateMetadata() {
     lang, urls, store,
     title: { absolute: store.storeName + ' | ' + tagline },
     description,
-    ogImage: (products[0] && products[0].images[0]) || 'assets/img/og-default.png',
+    ogImage: (products[0] && products[0].images[0]) || '/assets/img/og-default.png',
     ogType: 'website',
     path: '/'
   });
@@ -65,13 +65,13 @@ export default async function HomePage() {
         >
           <div className="home-hero-head">
             <div className="home-hero-logo-wrap">
-              <img className="home-hero-logo" src="/assets/img/logo.png" alt="REDLINE" />
+              <img className="home-hero-logo" src="/assets/img/logo-white.png" alt="REDLINE" />
             </div>
-            <span className="home-hero-kicker">STREETWEAR</span>
-            <h1>{lang === 'en' ? 'Featured collection' : (<>اختيارات{' '}<span className="hl-red">Red</span>{' '}<span className="hl-white">Line</span></>)}</h1>
-            <p>{lang === 'en' ? storeText(store, lang, 'footerLine', '') : 'ريد لاين --- أصل الحكاية'}</p>
-            <a className="home-hero-cta" href="#order">
-              <span>{lang === 'en' ? 'Order now' : 'اطلب الآن'}</span>
+            <span className="home-hero-kicker">REDLINE STORE</span>
+            <h1>{lang === 'en' ? (<>Style Meets{' '}<span className="hl-red">Performance</span></>) : (<>الأناقة تلتقي{' '}<span className="hl-red">بالأداء</span></>)}</h1>
+            <p>{lang === 'en' ? 'Premium Quality • Modern Design • Best Prices' : 'جودة فاخرة • تصميم عصري • أفضل الأسعار'}</p>
+            <a className="home-hero-cta" href="#products">
+              <span>{lang === 'en' ? 'Shop Now' : 'تسوق الآن'}</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             </a>
           </div>
