@@ -1053,6 +1053,30 @@ async function create(uri, dbName) {
       const r = await col('audit_log').insertOne(stored);
       return { ...stored, _id: r.insertedId };
     },
+    async upsertPushSubscription(doc) {
+      await col('push_subscriptions').updateOne(
+        { endpoint: doc.endpoint },
+        { $set: { keys: doc.keys, userAgent: doc.userAgent, updatedAt: doc.updatedAt },
+          $setOnInsert: { endpoint: doc.endpoint, createdAt: doc.createdAt } },
+        { upsert: true });
+      return { ok: true };
+    },
+    async listPushSubscriptions() {
+      return col('push_subscriptions').find({}).limit(50).toArray();
+    },
+    async deletePushSubscription(endpoint) {
+      const r = await col('push_subscriptions').deleteOne({ endpoint });
+      return { deleted: r.deletedCount || 0 };
+    },
+    async claimNotification(key) {
+      try {
+        await col('notification_claims').insertOne({ _id: key, createdAt: new Date() });
+        return true;
+      } catch (e) {
+        if (e && e.code === 11000) return false;
+        throw e;
+      }
+    },
     async listAudit(limit) {
       return col('audit_log').find({}).sort({ at: -1 }).limit(limit || 100).toArray();
     }

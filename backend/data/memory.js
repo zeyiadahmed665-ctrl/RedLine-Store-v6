@@ -72,7 +72,7 @@ function freshState() {
     settings: null, settingsVersion: 0,
     catalogVersion: 0, catalogPending: null,
     catalogFenceEpoch: 0, catalogCommitted: null, catalogCommittedEpoch: 0,
-    media: [], audit: []
+    media: [], audit: [], pushSubscriptions: [], notificationClaims: {}
   };
 }
 
@@ -82,6 +82,8 @@ function create() {
   }
   const S = global.__rlMemoryDb;
   if (!Array.isArray(S.movements)) S.movements = [];
+  if (!Array.isArray(S.pushSubscriptions)) S.pushSubscriptions = [];
+  if (!S.notificationClaims) S.notificationClaims = {};
   if (!Number.isInteger(S.catalogFenceEpoch)) S.catalogFenceEpoch = 0;
   if (!('catalogCommitted' in S)) S.catalogCommitted = null;
   if (!Number.isInteger(S.catalogCommittedEpoch)) S.catalogCommittedEpoch = 0;
@@ -788,6 +790,23 @@ function create() {
       if (!stored._id) stored._id = newId();
       S.audit.push(stored);
       return clone(stored);
+    },
+    async upsertPushSubscription(doc) {
+      const i = S.pushSubscriptions.findIndex((x) => x.endpoint === doc.endpoint);
+      if (i >= 0) { S.pushSubscriptions[i] = { ...S.pushSubscriptions[i], ...clone(doc), createdAt: S.pushSubscriptions[i].createdAt }; }
+      else S.pushSubscriptions.push(clone(doc));
+      return { ok: true };
+    },
+    async listPushSubscriptions() { return clone(S.pushSubscriptions); },
+    async deletePushSubscription(endpoint) {
+      const b = S.pushSubscriptions.length;
+      S.pushSubscriptions = S.pushSubscriptions.filter((x) => x.endpoint !== endpoint);
+      return { deleted: b - S.pushSubscriptions.length };
+    },
+    async claimNotification(key) {
+      if (S.notificationClaims[key]) return false;
+      S.notificationClaims[key] = new Date();
+      return true;
     },
     async listAudit(limit) {
       return clone(S.audit.slice()

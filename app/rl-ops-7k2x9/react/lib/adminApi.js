@@ -73,3 +73,12 @@ export function uploadImage(name, data) {
 export function ordersCsvUrl() {
   return url('orders.csv');
 }
+
+export function pushPublicKey() { return jsonFetch('push-public-key', { method: 'GET' }); }
+export function pushSubscribe(subscription) {
+  return jsonFetch('push-subscribe', { method: 'POST', body: JSON.stringify({ subscription }) });
+}
+export function pushUnsubscribe(endpoint) {
+  return jsonFetch('push-unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) });
+}
+export function pushTest() { return jsonFetch('push-test', { method: 'POST', body: '{}' }); }

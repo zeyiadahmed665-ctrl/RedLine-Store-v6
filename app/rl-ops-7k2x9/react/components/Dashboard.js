@@ -23,6 +23,7 @@ import { fetchOrders, updateOrderStatus } from '../lib/adminApi';
 import { statusCounts, ORDER_STATUSES } from '../lib/stats';
 import StatusChip from './StatusChip';
 import WelcomeBanner from './WelcomeBanner';
+import NotificationsButton from './NotificationsButton';
 
 /* رسائل رفض تغيير الحالة بالعربي حسب كود خطأ الخادم */
 const STATUS_ERROR_TEXT = {
@@ -186,6 +187,7 @@ export default function Dashboard({
           {section === 'dashboard' ? (
             <>
               <WelcomeBanner />
+          <NotificationsButton />
               {!ordersDb ? (
                 <div className="banner">
                   أرقام المبيعات والعملاء والأوردرات بتتحسب من الطلبات المسجلة في قاعدة البيانات — تسجيل الطلبات مش متظبط لسه (MongoDB)، فالأقسام دي هتظهر فاضية لحد ما يتربط.

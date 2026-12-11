@@ -12,6 +12,7 @@ const auth = require('./admin-auth');
 const { STORE, slugify, normalizeFallback, loadStore } = require('./store');
 const db = require('./db');
 const { normalizeVariants, sizeToken } = require('./variant-normalize');
+const notify = require('./notifications');
 
 /* القيم الافتراضية للمتجر: بتتملّي بيها حقول المنتج الناقصة في اللوحة،
    عشان الحفظ ميمسحش السعر ولا المقاسات ولا الألوان */
@@ -547,6 +548,46 @@ module.exports = async function handler(req, res) {
     } catch (e) {
       console.error('[admin] orders.csv:', e && e.message);
       return sendJson(res, 500, { ok: false, error: 'db' });
+    }
+  }
+
+  /* ---------- إشعارات التليفون (Web Push) ---------- */
+  if (action.indexOf('push-') === 0) {
+    if (!auth.isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'auth' });
+    const cfg = notify.vapidConfig();
+    if (action === 'push-public-key') {
+      return sendJson(res, 200, { ok: true, configured: cfg.configured, publicKey: cfg.publicKey || null });
+    }
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method' });
+    if (!db.dbConfigured()) return sendJson(res, 400, { ok: false, error: 'no-db' });
+    const body = parseBody(await readBody(req), req);
+    try {
+      const d = await db.getDb();
+      if (action === 'push-subscribe') {
+        if (!notify.validSubscription(body.subscription)) {
+          return sendJson(res, 400, { ok: false, error: 'invalid-subscription' });
+        }
+        await d.upsertPushSubscription(notify.subscriptionDoc(
+          body.subscription, headers['user-agent']));
+        return sendJson(res, 200, { ok: true, configured: cfg.configured });
+      }
+      if (action === 'push-unsubscribe') {
+        const endpoint = String(body.endpoint || '');
+        if (endpoint) await d.deletePushSubscription(endpoint);
+        return sendJson(res, 200, { ok: true });
+      }
+      if (action === 'push-test') {
+        if (!cfg.configured) return sendJson(res, 200, { ok: false, error: 'not-configured' });
+        const r = await notify.sendToAll(d, {
+          title: 'Redline 🔔', body: 'الإشعارات شغالة — ده إشعار تجريبي',
+          tag: 'test', url: '/rl-ops-7k2x9/react'
+        });
+        return sendJson(res, 200, { ok: true, sent: r.sent });
+      }
+      return sendJson(res, 404, { ok: false, error: 'unknown-action' });
+    } catch (e) {
+      console.error('[admin] push:', e && e.message);
+      return sendJson(res, 500, { ok: false, error: 'push' });
     }
   }
 

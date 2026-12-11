@@ -67,3 +67,35 @@ self.addEventListener('fetch', (event) => {
     )
   );
 });
+
+/* ── إشعارات المالك (Web Push): طلب جديد / مخزون منخفض ── */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  const title = data.title || 'Redline';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: data.body || '',
+    icon: '/assets/img/pwa/icon-192.png',
+    badge: '/assets/img/pwa/icon-192.png',
+    tag: data.tag || 'redline',
+    renotify: true,
+    dir: 'rtl',
+    lang: 'ar',
+    data: { url: data.url || '/rl-ops-7k2x9/react' }
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) ||
+    '/rl-ops-7k2x9/react';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then((list) => {
+        for (const c of list) {
+          if (c.url.indexOf('/rl-ops-7k2x9') !== -1 && 'focus' in c) return c.focus();
+        }
+        return self.clients.openWindow(url);
+      })
+  );
+});

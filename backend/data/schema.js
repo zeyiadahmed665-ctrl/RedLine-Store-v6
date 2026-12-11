@@ -334,6 +334,23 @@ const COLLECTIONS = {
       entityId: strOrNull, details: { bsonType: 'object' }
     }),
     indexes: [{ key: { at: -1 } }]
+  },
+
+  push_subscriptions: {
+    /* اشتراكات Web Push لأجهزة المالك (تليفون/متصفح). endpoint فريد. */
+    validator: schema(['endpoint', 'keys', 'createdAt'], {
+      endpoint: str,
+      keys: schema(['p256dh', 'auth'], { p256dh: str, auth: str }).$jsonSchema,
+      userAgent: str,
+      createdAt: { bsonType: 'date' }, updatedAt: { bsonType: 'date' }
+    }),
+    indexes: [{ key: { endpoint: 1 }, options: { unique: true } }]
+  },
+
+  notification_claims: {
+    /* مطالبة exactly-once لكل إشعار (طلب/عبور حد مخزون) — TTL 30 يوم */
+    validator: schema(['createdAt'], { createdAt: { bsonType: 'date' } }),
+    indexes: [{ key: { createdAt: 1 }, options: { expireAfterSeconds: 2592000 } }]
   }
 };
 

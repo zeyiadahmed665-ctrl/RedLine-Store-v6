@@ -25,6 +25,7 @@ const { getDb } = require('./db');
 const { loadProducts } = require('./store');
 const { sizeToken } = require('./variant-normalize');
 const { mergeIdenticalLines } = require('./quantity');
+const { notifyOrder } = require('./notifications');
 
 
 function normPhone(v) {
@@ -167,6 +168,10 @@ module.exports = async function handler(req, res) {
       ? String(product.images[0]) : '';
     const mediaMatch = firstImage.match(/^\/api\/media\/([A-Za-z0-9_-]{8,64})$/);
     items.push({
+      _stockBefore: variant && variant.stock !== null && variant.stock !== undefined &&
+        variant.stockCountedAt ? Number(variant.stock) : null,
+      _lowStockThreshold: variant && Number.isInteger(variant.lowStockThreshold)
+        ? variant.lowStockThreshold : null,
       productId: product.id || null,
       slug,
       title: product.title,
@@ -196,7 +201,7 @@ module.exports = async function handler(req, res) {
       governorateLabel: govLabel.slice(0, 60),
       address: address.slice(0, 300),
       notes,
-      items,
+      items: items.map(({ _stockBefore, _lowStockThreshold, ...rest }) => rest),
       itemsKey,
       idempotencyKey,
       lang: body.lang === 'en' ? 'en' : 'ar',
@@ -214,6 +219,16 @@ module.exports = async function handler(req, res) {
   }
   const out = { ok: true, id: result.id };
   if (result.duplicate) out.duplicate = true;
+  if (!result.duplicate) {
+    /* إشعار المالك (طلب جديد + مخزون منخفض/خلص) — best-effort:
+       فشله لا يمنع الطلب أبدًا ولا يغيّر الرد */
+    const lines = items.map((i) => ({
+      slug: i.slug, title: i.title, colorId: i.colorId, color: i.color,
+      size: i.size, qty: i.qty, before: i._stockBefore,
+      lowStockThreshold: i._lowStockThreshold
+    }));
+    await notifyOrder(db, { id: result.id, total, items }, lines).catch(() => {});
+  }
   return send(res, 200, out);
 };
 
