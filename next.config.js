@@ -5,6 +5,7 @@ module.exports = {
   serverExternalPackages: ['mongodb'],
   async rewrites() {
     return [
+      { source: '/', has: [{type:'host', value:'redline-store-admin.vercel.app'}], destination: '/rl-ops-7k2x9/react' },
       // لوحة التحكم على مسار سري (الـ gate لازم يتطابق مع ADMIN_SLUG في backend/admin.js)
       { source: '/rl-ops-7k2x9', destination: '/api/admin?gate=rl-ops-7k2x9' },
       { source: '/sitemap.xml', destination: '/api/sitemap' }
