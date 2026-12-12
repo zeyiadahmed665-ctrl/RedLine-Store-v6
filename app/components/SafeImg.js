@@ -7,6 +7,8 @@ export default function SafeImg({ src, alt = '', ...rest }) {
     <img
       src={assetSrc(src)}
       alt={alt}
+      loading="lazy"
+      decoding="async"
       onError={(e) => {
         e.currentTarget.onerror = null;
         e.currentTarget.src = '/assets/img/placeholder.svg';
