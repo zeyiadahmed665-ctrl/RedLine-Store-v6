@@ -36,7 +36,7 @@ export default async function RootLayout({ children }) {
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" />
       </head>
-      <body>{children}<PwaRegister /></body>
+      <body>{children}<PwaRegister installButton /></body>
     </html>
   );
 }
