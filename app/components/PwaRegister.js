@@ -63,7 +63,7 @@ export default function PwaRegister({ installButton = false }) {
         style={{ borderRadius: 10, flex: '0 0 auto' }} />
       <div style={{ flex: 1, fontSize: 13.5, lineHeight: 1.55 }}>
         {promptEvent
-          ? 'ثبّت لوحة تحكم Redline كتطبيق على تليفونك'
+          ? 'ثبّت Redline كتطبيق على تليفونك'
           : 'للتثبيت: دوس زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»'}
       </div>
       {promptEvent ? (
