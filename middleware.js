@@ -9,6 +9,9 @@ function norm(v) {
 }
 
 export function middleware(req) {
+  if (req.headers.get('host') === 'redline-store-admin.vercel.app' && req.nextUrl.pathname === '/') {
+    return NextResponse.rewrite(new URL('/rl-ops-7k2x9/react', req.url));
+  }
   const fromQuery = norm(req.nextUrl.searchParams.get('lang'));
   const fromCookie = norm(req.cookies.get('rl_lang') && req.cookies.get('rl_lang').value);
   const lang = fromQuery || fromCookie || 'ar';
