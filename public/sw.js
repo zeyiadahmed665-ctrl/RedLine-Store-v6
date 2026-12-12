@@ -3,7 +3,7 @@
    Orders/stock/pricing always come fresh from the network.
    Only hashed static assets + images are cached; offline navigations
    get a static offline page. */
-const VERSION = 'redline-pwa-v1';
+const VERSION = 'redline-pwa-v2';
 const STATIC_CACHE = VERSION + '-static';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [
