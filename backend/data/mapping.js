@@ -67,6 +67,7 @@ function productDocToAdmin(doc, variantDocs) {
     price: doc.price,
     offers: Array.isArray(doc.offers) ? doc.offers.map((o) => ({ qty: o.qty, price: o.price })) : [],
     sizes: Array.isArray(doc.sizes) ? doc.sizes.slice() : [],
+    sizeChart: Array.isArray(doc.sizeChart) ? doc.sizeChart.map((r) => ({ size: r.size, weight: r.weight || '', height: r.height || '' })) : [],
     colors: Array.isArray(doc.colors)
       ? doc.colors.map((c) => ({ id: c.id, name: c.name, hex: c.hex || '#888888' }))
       : [],
@@ -97,6 +98,7 @@ function adminToProductFields(p, sortOrder, existing) {
     price: p.price,
     offers: (p.offers || []).map((o) => ({ qty: o.qty, price: o.price })),
     sizes: (p.sizes || []).slice(),
+    sizeChart: Array.isArray(p.sizeChart) ? p.sizeChart.map((r) => ({ size: r.size, weight: r.weight || '', height: r.height || '' })) : [],
     colors: (p.colors || []).map((c) => ({ id: c.id, name: c.name, hex: c.hex })),
     images: (p.images || []).map((u, i) => urlToImage(u, i)),
     active: p.active !== false,

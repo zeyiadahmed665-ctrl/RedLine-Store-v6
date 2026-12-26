@@ -300,7 +300,7 @@ test('the real admin save handler rejects the collected catalog with HTTP 400 na
   const stripNew = (list) => list.map((p) => {
     const c = { ...p };
     delete c.id; delete c.badge; delete c.categoryId;
-    delete c.typeId; delete c.sortOrder; delete c.version;
+    delete c.typeId; delete c.sortOrder; delete c.version; delete c.sizeChart;
     for (const k of ['titleEn', 'subtitle', 'subtitleEn', 'description', 'descriptionEn']) {
       if (c[k] === '') delete c[k];
     }

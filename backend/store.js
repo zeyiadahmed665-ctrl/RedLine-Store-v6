@@ -196,7 +196,10 @@ function buildProduct(fields) {
 
   // جدول المقاسات الرقمي يظهر فقط لو فيه مقاسات رقمية مطابقة؛
   // منتج المقاسات الحرفية ما يعرضش جدولًا رقميًا.
-  const chart = Array.isArray(D.sizeChart) ? D.sizeChart : [];
+  /* جدول المنتج من الأدمن لو اتحط، وإلا جدول مقاسات المتجر
+     الموجود أصلًا (data/store.json) — مفيش أرقام مخترعة. */
+  const ownChart = require('./size-finder').normalizeChart(fields.sizeChart, sizes);
+  const chart = ownChart.length ? ownChart : (Array.isArray(D.sizeChart) ? D.sizeChart : []);
   const sizeChart = chart.filter((r) => sizes.indexOf(Number(r.size)) !== -1);
 
   // نفس قاعدة اللوحة بالظبط (variant-normalize): المتغيرات السليمة بتعدّي
@@ -268,6 +271,7 @@ function normalizeFallback(raw) {
         colors: p.colors || DEFAULT_COLORS,
         variants: Array.isArray(p.variants) ? p.variants : [],
         sizes: Array.isArray(p.sizes) ? p.sizes : [],
+        sizeChart: Array.isArray(p.sizeChart) ? p.sizeChart : [],
         images: (p.images || []).map(normalizeImage).filter(Boolean),
         subtitle: p.subtitle || '',
         description: p.description || '',

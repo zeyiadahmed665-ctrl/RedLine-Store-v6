@@ -620,6 +620,7 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
         '<div class="f"><label>سعر 3 قطع</label><input type="text" inputmode="numeric" id="fPrice3" value="' + esc(price3) + '"></div>' +
         '<div class="f"><label>المقاسات</label><input type="text" id="fSizes" value="' + esc((p.sizes||[]).join(',')) + '"><div class="hint">اكتب 32,34,36 أو مدى زي 32-44 أو مقاسات حرفية زي M,L,XL,2XL</div></div>' +
       '</div>' +
+      '<div class="f"><label>جدول مقاسات المنتج ده (اعرف مقاسك)</label><textarea id="fSizeChart" placeholder="32: 60-67 : 155-160">' + esc((p.sizeChart||[]).map(function(r){return r.size+': '+r.weight+' : '+r.height;}).join('\\n')) + '</textarea><div class="hint">سطر لكل مقاس: المقاس: الوزن من-إلى : الطول من-إلى — كل بنطلون بجدوله (جينز/بيكا/جبردين). سيبه فاضي يستخدم جدول مقاسات المتجر الموجود.</div></div>' +
       '<div class="f"><label>الألوان</label><div class="colors" id="colors">' + (colors || '<span style="font-size:12px;color:#71717a">مفيش ألوان</span>') + '</div>' +
         '<button class="btn btn-ghost btn-sm" type="button" id="addColor" style="margin-top:8px">＋ أضف لون</button></div>' +
       variantsHtml +
@@ -649,6 +650,10 @@ function renderPanel({ products, heroProductSlugs, catalogVersion, settingsVersi
     });
     p.offers = p.offers.concat(keptOffers);
     p.sizes = parseSizes($('fSizes').value);
+    p.sizeChart = String(($('fSizeChart')||{}).value||'').split('\\n').map(function(line){
+      var m = line.match(/^\s*(\S+)\s*:\s*([0-9]+\s*-\s*[0-9]+)\s*:\s*([0-9]+\s*-\s*[0-9]+)\s*$/);
+      return m ? { size: isNaN(Number(m[1])) ? m[1].toUpperCase() : Number(m[1]), weight: m[2].replace(/\s+/g,''), height: m[3].replace(/\s+/g,'') } : null;
+    }).filter(Boolean);
     p.active = $('fActive').checked;
     var cs = [];
     document.querySelectorAll('[data-cname]').forEach(function(inp){

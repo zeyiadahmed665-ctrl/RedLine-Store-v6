@@ -179,6 +179,7 @@ function resolveSnapshot(adminList, beforeList) {
       badge: p.badge || '',
       offers: Array.isArray(p.offers) ? cloneJson(p.offers) : [],
       sizes: Array.isArray(p.sizes) ? p.sizes.slice() : [],
+      sizeChart: Array.isArray(p.sizeChart) ? cloneJson(p.sizeChart) : [],
       colors: Array.isArray(p.colors) ? cloneJson(p.colors) : [],
       images: Array.isArray(p.images) ? p.images.slice() : [],
       active: p.active !== false,

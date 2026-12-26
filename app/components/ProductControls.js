@@ -196,7 +196,7 @@ export function SizeModal({ chart, note }) {
    الحي مجموع أسعار سطور الخلايا (تسعير Per-line). */
 export function MultiVariantBlock() {
   const s = useStore();
-  const { product, slug, T, money, priceFor, stockStateOf,
+  const { product, slug, T, money, priceFor, stockStateOf, sel,
     pendingQtyOf, stepPending, pendingLines, addAllToCart, failedCombo } = s;
   if (!product || !product.sizes.length || !product.offers.length) return null;
   const colors = product.colors.length ? product.colors : [{ id: '', name: '', hex: '#8b9096' }];
@@ -230,7 +230,7 @@ export function MultiVariantBlock() {
                 const failed = failedCombo && failedCombo.slug === slug &&
                   failedCombo.colorId === c.id && String(failedCombo.size) === String(size);
                 return (
-                  <div className={'multi-cell' + (qty > 0 ? ' is-on' : '') +
+                  <div className={'multi-cell' + (qty > 0 ? ' is-on' : '') + (sel && String(sel.size) === String(size) ? ' is-recommended' : '') +
                     (blocked ? ' is-blocked' : '') + (failed ? ' is-failed' : '')}
                     key={String(size)} aria-disabled={blocked || undefined}>
                     <span className="multi-cell-size">{size}</span>
@@ -253,6 +253,14 @@ export function MultiVariantBlock() {
           </div>
         );
       })}
+      {product.sizeChart && product.sizeChart.length ? (
+        <p className="mini-note" style={{ textAlign: 'center', margin: '14px 0' }}>
+          <a href={'/size-finder?product=' + encodeURIComponent(slug)} style={{ color: '#f20d18', fontWeight: 700, fontSize: 16 }}>
+            عايز تعرف مقاسك؟ دوس هنا
+          </a>
+        </p>
+      ) : null}
+      {sel && sel.size ? <p className="mini-note">مقاسك المترشح: <strong>{sel.size}</strong> — اختار اللون من خانات المقاس ده واطلب.</p> : null}
       <p className="mini-note">{T('product.offerRule')}</p>
       <div className="multi-total">
         <span>{T('product.selectedPieces', { n: pieces })}</span>

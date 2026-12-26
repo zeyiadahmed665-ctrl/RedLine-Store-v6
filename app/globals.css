@@ -1564,3 +1564,5 @@ html[dir="rtl"] .home-hero-cta:hover svg{transform:scaleX(-1) translateX(3px)}
 .qty-ctrl button{width:36px;height:36px;border:0;border-radius:50%;background:linear-gradient(135deg,#f20d18,#8f060d);color:#fff;font-size:22px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 0 16px rgba(242,13,24,.35)}
 .qty-ctrl button:active{transform:scale(.94)}
 .qty-ctrl span{min-width:24px;text-align:center;font-weight:900;font-size:17px;color:#fff}
+
+.multi-cell.is-recommended{border-color:#f20d18;box-shadow:0 0 0 1.5px #f20d18}

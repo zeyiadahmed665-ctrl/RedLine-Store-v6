@@ -125,6 +125,17 @@ return quantity.priceForQty(p.offers, qty);
   /* pending: خريطة "colorId|size" -> كمية لمنتج الصفحة الحالي.
      ما بتضيعش صامتًا: بتندمج في السلة عند الإضافة أو الطلب. */
   const [pending, setPending] = useState({});
+  useEffect(() => {
+    if (!product) return;
+    try {
+      const q = new URLSearchParams(location.search).get('size');
+      if (q && product.sizes.some((s) => String(s) === String(q))) {
+        setSel((s) => ({ ...s, size: sizeTokenOf(q) }));
+        showToast('مقاسك ' + q + ' — اختار اللون واطلب');
+      }
+    } catch (e) {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
   const [pendingSlug, setPendingSlug] = useState('');
   const [failedCombo, setFailedCombo] = useState(null);
   useEffect(() => {

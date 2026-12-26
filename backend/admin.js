@@ -245,6 +245,7 @@ function normalizeList(list) {
       price: price,
       offers: offers,
       sizes: effectiveSizes,
+      sizeChart: require('./size-finder').normalizeChart(raw.sizeChart, effectiveSizes),
       colors: colors,
       variants: variants,
       images: images,
